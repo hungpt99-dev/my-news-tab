@@ -3,6 +3,7 @@ import { Dashboard } from "./components/Dashboard";
 import { NewsFeed } from "./components/NewsFeed";
 import { Sidebar } from "./components/Sidebar";
 import { SavedView } from "./components/SavedView";
+import { SearchView } from "./components/SearchView";
 import { TopBar } from "./components/TopBar";
 import { TopicEditor, type TopicInput } from "./components/TopicEditor";
 import { TopicsView } from "./components/TopicsView";
@@ -283,7 +284,9 @@ export default function App() {
           onRefreshAll={refreshAll}
         />
         <div className="app-content" key={refreshToken}>
-          {view === "saved" ? (
+          {searchQuery.trim() ? (
+            <SearchView query={searchQuery} onClear={() => setSearchQuery("")} />
+          ) : view === "saved" ? (
             <SavedView onGoFeed={() => setView("feed")} />
           ) : view === "topics" ? (
             <TopicsView

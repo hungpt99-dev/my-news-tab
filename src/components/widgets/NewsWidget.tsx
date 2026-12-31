@@ -3,6 +3,7 @@ import type { NewsData } from "../../types/widget";
 import { ArticleCard } from "../ArticleCard";
 import { articleId } from "../../utils/articleId";
 import { ensureSummaries } from "../../services/summarize";
+import { indexArticles } from "../../storage/articleIndex";
 import {
   markAllRead,
   markRead,
@@ -27,6 +28,7 @@ export function NewsWidget({ data, widgetId }: Props) {
   const filter = useFilterState(widgetId);
 
   useEffect(() => {
+    indexArticles(data.articles);
     ensureSummaries(data.articles);
   }, [data.articles]);
 
