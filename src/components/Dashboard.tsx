@@ -17,6 +17,7 @@ interface Props {
   onOpenSettings: (prefillName?: string) => void;
   onChangeProfile: () => void;
   refreshToken?: number;
+  onReorder?: (fromId: string, toId: string) => void;
 }
 
 export function Dashboard({
@@ -32,6 +33,7 @@ export function Dashboard({
   onOpenSettings,
   onChangeProfile,
   refreshToken = 0,
+  onReorder,
 }: Props) {
   return (
     <div className="dashboard">
@@ -60,6 +62,7 @@ export function Dashboard({
           onUpdateParams={onUpdateParams}
           onOpenSettings={onOpenSettings}
           refreshToken={refreshToken}
+          onReorder={onReorder}
         />
       )}
     </div>

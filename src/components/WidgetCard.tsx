@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useWidgetData } from "../hooks/useWidgetData";
 import { requestAgentPermission } from "../permissions";
 import type { ApiKeys } from "../storage/apiKeyStorage";
@@ -21,6 +22,7 @@ interface Props {
   onUpdateParams: (id: string, patch: Record<string, unknown>) => void;
   onOpenSettings: (prefillName?: string) => void;
   refreshToken?: number;
+  dragHandle?: ReactNode;
 }
 
 const TYPE_LABELS: Record<WidgetConfig["type"], string> = {
@@ -51,6 +53,7 @@ export function WidgetCard({
   onUpdateParams,
   onOpenSettings,
   refreshToken = 0,
+  dragHandle,
 }: Props) {
   const state = useWidgetData(config, {
     apiKeys,
@@ -145,6 +148,7 @@ export function WidgetCard({
         </span>
         <h2 className="widget-title">{config.title}</h2>
         <div className="widget-header-actions">
+          {dragHandle}
           {config.type !== "unsupported" && (
             <button
               className="icon-btn refresh-btn"

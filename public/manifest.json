@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "TailorTab",
+  "name": "My News Tab",
   "version": "1.0.1",
-  "description": "AI-powered personal dashboard that replaces your new tab page",
+  "description": "AI-powered news reader that replaces your Chrome new tab",
   "chrome_url_overrides": {
     "newtab": "index.html"
   },

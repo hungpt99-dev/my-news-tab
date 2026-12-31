@@ -36,5 +36,5 @@ export function indexArticles(articles: NewsArticle[]): void {
 }
 
 export function useArticleIndex(): NewsArticle[] {
-  return useSyncExternalStore(subscribe, () => snapshot);
+  return useSyncExternalStore(subscribe, () => snapshot, () => snapshot);
 }

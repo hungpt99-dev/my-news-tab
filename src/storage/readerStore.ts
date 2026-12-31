@@ -193,21 +193,21 @@ export function setFilter(widgetId: string, patch: Partial<FilterState>): void {
 // ---- hooks ----
 
 export function useReadIds(): string[] {
-  return useSyncExternalStore(subscribe, () => readIds);
+  return useSyncExternalStore(subscribe, () => readIds, () => readIds);
 }
 
 export function useSavedArticles(): SavedArticle[] {
-  return useSyncExternalStore(subscribe, () => savedItems);
+  return useSyncExternalStore(subscribe, () => savedItems, () => savedItems);
 }
 
 export function useSummaries(): Record<string, string> {
-  return useSyncExternalStore(subscribe, () => summaries);
+  return useSyncExternalStore(subscribe, () => summaries, () => summaries);
 }
 
 export function useTopicFeeds(): TopicFeed[] {
-  return useSyncExternalStore(subscribe, () => topicFeeds);
+  return useSyncExternalStore(subscribe, () => topicFeeds, () => topicFeeds);
 }
 
 export function useFilterState(widgetId: string): FilterState {
-  return useSyncExternalStore(subscribe, () => filters[widgetId] ?? DEFAULT_FILTER);
+  return useSyncExternalStore(subscribe, () => filters[widgetId] ?? DEFAULT_FILTER, () => filters[widgetId] ?? DEFAULT_FILTER);
 }

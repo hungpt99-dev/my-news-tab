@@ -92,7 +92,7 @@ export default function App() {
   useEffect(() => {
     const style = document.body.style;
     if (background) {
-      style.backgroundImage = `linear-gradient(rgba(10, 14, 24, 0.42), rgba(10, 14, 24, 0.58)), url("${background}")`;
+      style.backgroundImage = `linear-gradient(rgba(14, 18, 23, 0.88), rgba(14, 18, 23, 0.95)), url("${background}")`;
       style.backgroundSize = "cover";
       style.backgroundPosition = "center";
     } else {
@@ -157,6 +157,21 @@ export default function App() {
 
   const removeWidget = useCallback(
     (id: string) => setActiveWidgets((prev) => prev.filter((w) => w.id !== id)),
+    [setActiveWidgets],
+  );
+
+  const reorderWidgets = useCallback(
+    (fromId: string, toId: string) => {
+      setActiveWidgets((prev) => {
+        const from = prev.findIndex((w) => w.id === fromId);
+        const to = prev.findIndex((w) => w.id === toId);
+        if (from < 0 || to < 0 || from === to) return prev;
+        const next = [...prev];
+        const [moved] = next.splice(from, 1);
+        next.splice(to, 0, moved);
+        return next;
+      });
+    },
     [setActiveWidgets],
   );
 
@@ -324,6 +339,7 @@ export default function App() {
                 onOpenSettings={openSettings}
                 onChangeProfile={() => setPickerOpen(true)}
                 refreshToken={refreshToken}
+                onReorder={reorderWidgets}
               />
               {view === "feed" && topicFeeds.length > 0 && (
                 <section className="feed-topics" aria-label="Topic feeds">
