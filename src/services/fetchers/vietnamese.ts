@@ -1,4 +1,5 @@
 import type { NewsArticle, NewsData } from "../../types/widget";
+import { stripHtml } from "../../utils/html";
 
 export const VIETNAMESE_FEEDS: { name: string; url: string }[] = [
   { name: "VnExpress", url: "https://vnexpress.net/rss/tin-moi-nhat.rss" },
@@ -25,11 +26,13 @@ async function fetchOne(feed: { name: string; url: string }, signal?: AbortSigna
         const link = item.querySelector("link")?.textContent ?? "#";
         const pubDate = item.querySelector("pubDate")?.textContent ?? "";
         const parsed = pubDate ? new Date(pubDate) : null;
+        const description = stripHtml(item.querySelector("description")?.textContent ?? "");
         return {
           title,
           url: link,
           source: feed.name,
           publishedAt: parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : "",
+          description: description || undefined,
         };
       })
       .filter((a) => a.title);

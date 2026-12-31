@@ -1,4 +1,5 @@
 import type { NewsArticle, NewsData, NewsParams } from "../../types/widget";
+import { stripHtml } from "../../utils/html";
 import { fetchVietnameseNews } from "./vietnamese";
 
 async function parseRss(url: string, signal?: AbortSignal): Promise<NewsArticle[]> {
@@ -16,11 +17,13 @@ async function parseRss(url: string, signal?: AbortSignal): Promise<NewsArticle[
         const source = item.querySelector("source")?.textContent ?? new URL(url).hostname;
         const pubDate = item.querySelector("pubDate")?.textContent ?? "";
         const parsed = pubDate ? new Date(pubDate) : null;
+        const description = stripHtml(item.querySelector("description")?.textContent ?? "");
         return {
           title,
           url: link,
           source,
           publishedAt: parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : "",
+          description: description || undefined,
         };
       })
       .filter((a) => a.title);
@@ -57,11 +60,13 @@ export async function fetchNews(params: NewsParams, signal?: AbortSignal): Promi
         : rawTitle;
     const pubDate = item.querySelector("pubDate")?.textContent ?? "";
     const parsed = pubDate ? new Date(pubDate) : null;
+    const description = stripHtml(item.querySelector("description")?.textContent ?? "");
     return {
       title,
       url: item.querySelector("link")?.textContent ?? "#",
       source,
       publishedAt: parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : "",
+      description: description || undefined,
     };
   });
 

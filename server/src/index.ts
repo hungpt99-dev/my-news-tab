@@ -155,6 +155,56 @@ function isSafeUrl(raw: string): boolean {
   return true;
 }
 
+// ---- article summarization ----
+
+const SUMMARY_SYSTEM_PROMPT = `You summarize a news article for a compact reader card. Respond ONLY with JSON of the form:
+{ "summary": string }
+Write 1-2 plain sentences (max ~45 words), factual and neutral, no bullets, no markdown, no quotes. Use only information present in the supplied title/content.`;
+
+function extractReadableText(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
+    .replace(/<nav[\s\S]*?<\/nav>/gi, " ")
+    .replace(/<footer[\s\S]*?<\/footer>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function fallbackSummaryText(title: string, description: string): string {
+  const source = (description || title).replace(/\s+/g, " ").trim();
+  return source.length > 140 ? source.slice(0, 140).trimEnd() + "…" : source;
+}
+
+async function fetchArticleText(url: string): Promise<string> {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(url, {
+      method: "GET",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; MyNewsTab/1.0)",
+        Accept: "text/html,application/xhtml+xml,text/plain;q=0.8,*/*;q=0.5",
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (!res.ok) return "";
+    const html = (await res.text()).slice(0, 200_000);
+    return extractReadableText(html).slice(0, 4000);
+  } catch {
+    return "";
+  }
+}
+
 // ---- app ----
 
 const app = new Hono<{ Bindings: Env }>();
@@ -266,6 +316,38 @@ app.post("/fetch", async (c) => {
   } catch (err) {
     return c.json({ error: err instanceof Error ? err.message : "fetch failed" }, 502);
   }
+});
+
+app.post("/summarize", async (c) => {
+  const limited = await checkLimits(c.env, deviceId(c), 200);
+  if (limited) return c.json({ error: limited }, 429);
+
+  const body = await c.req.json<{ title?: string; url?: string; description?: string }>();
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+  if (!title) return c.json({ error: "Missing title" }, 400);
+  const description =
+    typeof body.description === "string" ? extractReadableText(body.description).slice(0, 1500) : "";
+  const url = typeof body.url === "string" && isSafeUrl(body.url) ? body.url : "";
+  const pageText = url ? await fetchArticleText(url) : "";
+  const source = [description, pageText].filter(Boolean).join("\n").slice(0, 4000);
+  const fallback = fallbackSummaryText(title, description);
+
+  if (source) {
+    try {
+      const content = await callOpenAI(
+        c.env,
+        SUMMARY_SYSTEM_PROMPT,
+        `Title: ${title}\n\nContent:\n${source}`,
+      );
+      const parsed = JSON.parse(content) as { summary?: unknown };
+      if (typeof parsed.summary === "string" && parsed.summary.trim()) {
+        return c.json({ summary: parsed.summary.trim().slice(0, 320) });
+      }
+    } catch {
+      /* fall through to the deterministic fallback */
+    }
+  }
+  return c.json({ summary: fallback });
 });
 
 export default app;

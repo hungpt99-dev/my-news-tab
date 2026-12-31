@@ -95,6 +95,8 @@ export interface NewsArticle {
   url: string;
   source: string;
   publishedAt: string;
+  /** RSS/Atom description or snippet, stripped of HTML by the fetcher. */
+  description?: string;
 }
 
 export interface NewsData {

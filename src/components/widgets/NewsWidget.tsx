@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import type { NewsData } from "../../types/widget";
 import { ArticleCard } from "../ArticleCard";
 import { articleId } from "../../utils/articleId";
+import { ensureSummaries } from "../../services/summarize";
 import {
   markAllRead,
   markRead,
@@ -24,6 +25,10 @@ export function NewsWidget({ data, widgetId }: Props) {
   const savedItems = useSavedArticles();
   const summaries = useSummaries();
   const filter = useFilterState(widgetId);
+
+  useEffect(() => {
+    ensureSummaries(data.articles);
+  }, [data.articles]);
 
   const readSet = useMemo(() => new Set(readIds), [readIds]);
   const savedSet = useMemo(() => new Set(savedItems.map((s) => s.id)), [savedItems]);
