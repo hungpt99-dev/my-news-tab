@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dashboard } from "./components/Dashboard";
+import { NewsFeed } from "./components/NewsFeed";
 import { Sidebar } from "./components/Sidebar";
 import { SavedView } from "./components/SavedView";
+import { TopBar } from "./components/TopBar";
+import { TopicEditor, type TopicInput } from "./components/TopicEditor";
+import { TopicsView } from "./components/TopicsView";
 import { ProfileBar } from "./components/ProfileBar";
 import { ProfilePicker } from "./components/ProfilePicker";
 import { SettingsPanel } from "./components/SettingsPanel";
@@ -30,6 +34,14 @@ import {
   savePrefs,
   type Prefs,
 } from "./storage/prefsStorage";
+import {
+  addTopic,
+  deleteTopic,
+  updateTopic,
+  useTopicFeeds,
+} from "./storage/readerStore";
+import { clearAllCaches } from "./storage/tabStorage";
+import type { TopicFeed } from "./types/tab";
 import type { GenericMapping, WidgetConfig } from "./types/widget";
 
 const FONT_ZOOM: Record<Prefs["fontScale"], string> = {
@@ -63,6 +75,12 @@ export default function App() {
   const [settingsPrefill, setSettingsPrefill] = useState<string | undefined>();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [view, setView] = useState("feed");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [refreshToken, setRefreshToken] = useState(0);
+
+  const [topicEditorOpen, setTopicEditorOpen] = useState(false);
+  const [editingTopic, setEditingTopic] = useState<TopicFeed | null>(null);
+  const topicFeeds = useTopicFeeds();
 
   const widgets = profileWidgets[activeProfile] ?? [];
 
@@ -215,27 +233,100 @@ export default function App() {
     setSettingsOpen(true);
   }, []);
 
+  // --- topics
+  const openNewTopic = useCallback(() => {
+    setEditingTopic(null);
+    setTopicEditorOpen(true);
+  }, []);
+
+  const openEditTopic = useCallback((feed: TopicFeed) => {
+    setEditingTopic(feed);
+    setTopicEditorOpen(true);
+  }, []);
+
+  const closeTopicEditor = useCallback(() => {
+    setTopicEditorOpen(false);
+    setEditingTopic(null);
+  }, []);
+
+  const handleSaveTopic = useCallback(
+    (input: TopicInput) => {
+      if (editingTopic) {
+        updateTopic(editingTopic.id, input);
+      } else {
+        addTopic({
+          id: crypto.randomUUID(),
+          createdAt: Date.now(),
+          ...input,
+        });
+      }
+      closeTopicEditor();
+    },
+    [editingTopic, closeTopicEditor],
+  );
+
+  const refreshAll = useCallback(() => {
+    clearAllCaches();
+    setRefreshToken((n) => n + 1);
+  }, []);
+
+  const handleRemoveTopic = useCallback((id: string) => {
+    deleteTopic(id);
+  }, []);
+
   return (
     <div className="app-shell">
       <Sidebar active={view} onSelect={setView} />
       <div className="app-main">
-        {view === "saved" ? (
-          <SavedView />
-        ) : (
-          <Dashboard
-            widgets={widgets}
-            apiKeys={apiKeys}
-            parsing={parsing}
-            clockPrefs={{ hour12: prefs.hour12, timeZone: prefs.timeZone }}
-            profileName={getProfile(activeProfile).name}
-            onPrompt={addWidget}
-            onRemove={removeWidget}
-            onMappingResolved={handleMappingResolved}
-            onUpdateParams={updateWidgetParams}
-            onOpenSettings={openSettings}
-            onChangeProfile={() => setPickerOpen(true)}
-          />
-        )}
+        <TopBar
+          search={searchQuery}
+          onSearch={setSearchQuery}
+          onNewTopic={openNewTopic}
+          onRefreshAll={refreshAll}
+        />
+        <div className="app-content" key={refreshToken}>
+          {view === "saved" ? (
+            <SavedView />
+          ) : view === "topics" ? (
+            <TopicsView
+              apiKeys={apiKeys}
+              onNewTopic={openNewTopic}
+              onEdit={openEditTopic}
+              onDelete={handleRemoveTopic}
+            />
+          ) : (
+            <>
+              <Dashboard
+                widgets={widgets}
+                apiKeys={apiKeys}
+                parsing={parsing}
+                clockPrefs={{ hour12: prefs.hour12, timeZone: prefs.timeZone }}
+                profileName={getProfile(activeProfile).name}
+                onPrompt={addWidget}
+                onRemove={removeWidget}
+                onMappingResolved={handleMappingResolved}
+                onUpdateParams={updateWidgetParams}
+                onOpenSettings={openSettings}
+                onChangeProfile={() => setPickerOpen(true)}
+              />
+              {view === "feed" && topicFeeds.length > 0 && (
+                <section className="feed-topics" aria-label="Topic feeds">
+                  <h2 className="section-title">Your topics</h2>
+                  {topicFeeds.map((feed) => (
+                    <NewsFeed
+                      key={feed.id}
+                      feed={feed}
+                      apiKeys={apiKeys}
+                      onEdit={openEditTopic}
+                      onDelete={handleRemoveTopic}
+                    />
+                  ))}
+                </section>
+              )}
+            </>
+          )}
+        </div>
+      </div>
 
       <ProfileBar
         onOpenSettings={() => openSettings()}
@@ -243,6 +334,14 @@ export default function App() {
         onChangeProfile={() => setPickerOpen(true)}
         onResetProfile={resetProfile}
       />
+
+      {topicEditorOpen && (
+        <TopicEditor
+          initial={editingTopic}
+          onSave={handleSaveTopic}
+          onClose={closeTopicEditor}
+        />
+      )}
 
       {pickerOpen && (
         <ProfilePicker
@@ -263,7 +362,6 @@ export default function App() {
           onClose={() => setSettingsOpen(false)}
         />
       )}
-      </div>
     </div>
   );
 }
