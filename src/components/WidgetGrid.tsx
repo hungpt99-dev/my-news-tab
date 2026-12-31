@@ -9,6 +9,7 @@ interface Props {
   onMappingResolved: (id: string, mapping: GenericMapping) => void;
   onUpdateParams: (id: string, patch: Record<string, unknown>) => void;
   onOpenSettings: (prefillName?: string) => void;
+  refreshToken?: number;
 }
 
 export function WidgetGrid({
@@ -18,6 +19,7 @@ export function WidgetGrid({
   onMappingResolved,
   onUpdateParams,
   onOpenSettings,
+  refreshToken = 0,
 }: Props) {
   return (
     <main className="widget-grid">
@@ -30,6 +32,7 @@ export function WidgetGrid({
           onMappingResolved={onMappingResolved}
           onUpdateParams={onUpdateParams}
           onOpenSettings={onOpenSettings}
+          refreshToken={refreshToken}
         />
       ))}
     </main>

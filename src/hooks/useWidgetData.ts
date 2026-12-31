@@ -2,62 +2,52 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchWidgetData } from "../services/fetchWidgetData";
 import { KeyMissingError, PermissionNeededError } from "../services/fetchers/generic";
 import type { ApiKeys } from "../storage/apiKeyStorage";
+import { cacheKey, isFresh, loadCache } from "../storage/tabStorage";
 import type { GenericMapping, WidgetConfig, WidgetData } from "../types/widget";
 
 export type WidgetState =
   | { status: "loading" }
-  | { status: "success"; data: WidgetData }
+  | { status: "success"; data: WidgetData; fetchedAt: number; stale: boolean }
   | { status: "error"; message: string; keyName?: string; needsPermission?: boolean };
 
-// Short-lived cache so rapid new-tab opens feel instant and we don't burn
-// through rate-limited free tiers (e.g. Alpha Vantage's 25 requests/day).
-const CACHE_PREFIX = "smart-homepage.cache.v2.";
 const CACHE_TTL_MS = 20 * 60 * 1000;
 
-function cacheKey(config: WidgetConfig): string {
-  // Keyed by id + a signature of params, EXCLUDING the generic `mapping` field.
-  // This way an editable widget (e.g. watchlist symbols) busts the cache and
-  // refetches when params change, while a generic widget's `mapping` write-back
-  // — which mutates params but not the data — does not.
+/** Source key ignores the generic `mapping` field so write-backs don't bust its cache. */
+function sourceKey(config: WidgetConfig): string {
   const { mapping: _mapping, ...rest } = config.params as unknown as Record<string, unknown>;
-  return `${CACHE_PREFIX}${config.id}:${JSON.stringify(rest)}`;
+  return `${config.id}:${JSON.stringify(rest)}`;
 }
 
-function readCache(config: WidgetConfig): WidgetData | null {
-  try {
-    const raw = localStorage.getItem(cacheKey(config));
-    if (!raw) return null;
-    const { at, data } = JSON.parse(raw);
-    if (typeof at !== "number" || Date.now() - at > CACHE_TTL_MS) return null;
-    return data as WidgetData;
-  } catch {
-    return null;
-  }
+function readCache(config: WidgetConfig): { data: WidgetData; fetchedAt: number } | null {
+  const entry = loadCache<WidgetData>(sourceKey(config));
+  if (!entry) return null;
+  if (!isFresh(entry.fetchedAt, CACHE_TTL_MS)) return null;
+  return entry;
 }
 
-function readStaleCache(config: WidgetConfig): WidgetData | null {
-  try {
-    const raw = localStorage.getItem(cacheKey(config));
-    if (!raw) return null;
-    const { data } = JSON.parse(raw);
-    return (data as WidgetData) ?? null;
-  } catch {
-    return null;
-  }
+function readStaleCache(config: WidgetConfig): { data: WidgetData; fetchedAt: number } | null {
+  return loadCache<WidgetData>(sourceKey(config));
 }
 
-function writeCache(config: WidgetConfig, data: WidgetData): void {
+function writeCache(config: WidgetConfig, data: WidgetData): number {
+  const fetchedAt = Date.now();
   try {
-    localStorage.setItem(cacheKey(config), JSON.stringify({ at: Date.now(), data }));
+    localStorage.setItem(
+      cacheKey(sourceKey(config)),
+      JSON.stringify({ v: 1, data, fetchedAt }),
+    );
   } catch {
-    // cache is best-effort; ignore quota errors
+    // Cache is best-effort; ignore quota errors.
   }
+  return fetchedAt;
 }
 
 export interface UseWidgetDataOptions {
   apiKeys?: ApiKeys;
   /** Called once when a generic widget resolves its extraction mapping. */
   onMappingResolved?: (mapping: GenericMapping) => void;
+  /** Bump to force every widget to re-read (and, with cleared caches, refetch). */
+  refreshToken?: number;
 }
 
 export function useWidgetData(
@@ -66,7 +56,7 @@ export function useWidgetData(
 ): WidgetState & { retry: () => void } {
   const [state, setState] = useState<WidgetState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const { apiKeys } = options;
+  const { apiKeys, refreshToken = 0 } = options;
 
   // Keep the latest mapping callback in a ref so it doesn't need to be a
   // useEffect dependency (avoids re-fetch churn from changing identities).
@@ -75,7 +65,7 @@ export function useWidgetData(
 
   const retry = useCallback(() => {
     try {
-      localStorage.removeItem(cacheKey(config));
+      localStorage.removeItem(cacheKey(sourceKey(config)));
     } catch {
       /* ignore */
     }
@@ -87,7 +77,7 @@ export function useWidgetData(
 
     const cached = readCache(config);
     if (cached) {
-      setState({ status: "success", data: cached });
+      setState({ status: "success", data: cached.data, fetchedAt: cached.fetchedAt, stale: false });
       return;
     }
 
@@ -99,8 +89,8 @@ export function useWidgetData(
       persistMapping: (mapping) => onMappingResolved.current?.(mapping),
     })
       .then((data) => {
-        writeCache(config, data);
-        setState({ status: "success", data });
+        const fetchedAt = writeCache(config, data);
+        setState({ status: "success", data, fetchedAt, stale: false });
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
@@ -122,7 +112,7 @@ export function useWidgetData(
         }
         const stale = readStaleCache(config);
         if (stale) {
-          setState({ status: "success", data: stale });
+          setState({ status: "success", data: stale.data, fetchedAt: stale.fetchedAt, stale: true });
           return;
         }
         const message = err instanceof Error ? err.message : "Something went wrong";
@@ -130,7 +120,7 @@ export function useWidgetData(
       });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config, attempt, apiKeys]);
+  }, [config, attempt, apiKeys, refreshToken]);
 
   return { ...state, retry };
 }

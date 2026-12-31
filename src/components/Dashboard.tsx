@@ -16,6 +16,7 @@ interface Props {
   onUpdateParams: (id: string, patch: Record<string, unknown>) => void;
   onOpenSettings: (prefillName?: string) => void;
   onChangeProfile: () => void;
+  refreshToken?: number;
 }
 
 export function Dashboard({
@@ -30,6 +31,7 @@ export function Dashboard({
   onUpdateParams,
   onOpenSettings,
   onChangeProfile,
+  refreshToken = 0,
 }: Props) {
   return (
     <div className="dashboard">
@@ -57,6 +59,7 @@ export function Dashboard({
           onMappingResolved={onMappingResolved}
           onUpdateParams={onUpdateParams}
           onOpenSettings={onOpenSettings}
+          refreshToken={refreshToken}
         />
       )}
     </div>

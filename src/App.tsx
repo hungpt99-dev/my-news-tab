@@ -288,7 +288,7 @@ export default function App() {
           onNewTopic={openNewTopic}
           onRefreshAll={refreshAll}
         />
-        <div className="app-content" key={refreshToken}>
+        <div className="app-content">
           {searchQuery.trim() ? (
             <SearchView query={searchQuery} onClear={() => setSearchQuery("")} />
           ) : view === "saved" ? (
@@ -299,6 +299,7 @@ export default function App() {
               onNewTopic={openNewTopic}
               onEdit={openEditTopic}
               onDelete={handleRemoveTopic}
+              refreshToken={refreshToken}
             />
           ) : view === "settings" ? (
             <SettingsView
@@ -322,6 +323,7 @@ export default function App() {
                 onUpdateParams={updateWidgetParams}
                 onOpenSettings={openSettings}
                 onChangeProfile={() => setPickerOpen(true)}
+                refreshToken={refreshToken}
               />
               {view === "feed" && topicFeeds.length > 0 && (
                 <section className="feed-topics" aria-label="Topic feeds">
@@ -333,6 +335,7 @@ export default function App() {
                       apiKeys={apiKeys}
                       onEdit={openEditTopic}
                       onDelete={handleRemoveTopic}
+                      refreshToken={refreshToken}
                     />
                   ))}
                 </section>

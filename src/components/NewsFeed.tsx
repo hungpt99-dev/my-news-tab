@@ -3,14 +3,17 @@ import { useWidgetData } from "../hooks/useWidgetData";
 import type { ApiKeys } from "../storage/apiKeyStorage";
 import type { TopicFeed } from "../types/tab";
 import type { WidgetConfig } from "../types/widget";
+import { formatUpdatedAgo } from "../utils/formatDate";
 import { searchLinkFor } from "../utils/searchLink";
 import { NewsWidget } from "./widgets/NewsWidget";
+import { SkeletonCards } from "./SkeletonCards";
 
 interface Props {
   feed: TopicFeed;
   apiKeys: ApiKeys;
   onEdit: (feed: TopicFeed) => void;
   onDelete: (id: string) => void;
+  refreshToken?: number;
 }
 
 const MODE_LABEL: Record<TopicFeed["sourceMode"], string> = {
@@ -19,21 +22,7 @@ const MODE_LABEL: Record<TopicFeed["sourceMode"], string> = {
   vietnamese: "Vietnamese",
 };
 
-function SkeletonCards() {
-  return (
-    <div className="skeleton-cards" aria-label="Loading articles" aria-busy="true">
-      {[0, 1, 2].map((i) => (
-        <div className="article-skeleton" key={i}>
-          <div className="sk-line w-40" />
-          <div className="sk-line w-80" />
-          <div className="sk-line w-60" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function NewsFeed({ feed, apiKeys, onEdit, onDelete }: Props) {
+export function NewsFeed({ feed, apiKeys, onEdit, onDelete, refreshToken = 0 }: Props) {
   const config = useMemo<WidgetConfig>(
     () => ({
       id: feed.id,
@@ -49,7 +38,7 @@ export function NewsFeed({ feed, apiKeys, onEdit, onDelete }: Props) {
     }),
     [feed],
   );
-  const state = useWidgetData(config, { apiKeys });
+  const state = useWidgetData(config, { apiKeys, refreshToken });
 
   let body;
   if (state.status === "loading") {
@@ -64,7 +53,16 @@ export function NewsFeed({ feed, apiKeys, onEdit, onDelete }: Props) {
       </div>
     );
   } else if (state.data.kind === "news") {
-    body = <NewsWidget data={state.data} widgetId={feed.id} />;
+    body = (
+      <>
+        {state.stale && (
+          <div className="cache-note" role="status">
+            Offline or rate-limited — showing cached data from {formatUpdatedAgo(state.fetchedAt)}.
+          </div>
+        )}
+        <NewsWidget data={state.data} widgetId={feed.id} />
+      </>
+    );
   } else {
     body = <p className="widget-muted">No data.</p>;
   }
@@ -72,11 +70,25 @@ export function NewsFeed({ feed, apiKeys, onEdit, onDelete }: Props) {
   const link = searchLinkFor(config);
 
   return (
-    <section className={`widget-card widget-news topic-feed`} aria-label={feed.title}>
+    <section className="widget-card widget-news topic-feed" aria-label={feed.title}>
       <div className="widget-header">
-        <span className="widget-type">Topic · {MODE_LABEL[feed.sourceMode]}</span>
+        <span className="widget-type">
+          Topic · {MODE_LABEL[feed.sourceMode]}
+          {state.status === "success" && (
+            <span className="widget-updated"> · updated {formatUpdatedAgo(state.fetchedAt)}</span>
+          )}
+        </span>
         <h2 className="widget-title">{feed.title}</h2>
         <div className="widget-header-actions">
+          <button
+            className="icon-btn"
+            onClick={state.retry}
+            disabled={state.status === "loading"}
+            aria-label={`Refresh ${feed.title}`}
+            title="Refresh (bypass cache)"
+          >
+            ↻
+          </button>
           <button
             className="icon-btn"
             onClick={() => onEdit(feed)}

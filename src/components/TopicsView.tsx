@@ -8,9 +8,10 @@ interface Props {
   onNewTopic: () => void;
   onEdit: (feed: TopicFeed) => void;
   onDelete: (id: string) => void;
+  refreshToken?: number;
 }
 
-export function TopicsView({ apiKeys, onNewTopic, onEdit, onDelete }: Props) {
+export function TopicsView({ apiKeys, onNewTopic, onEdit, onDelete, refreshToken = 0 }: Props) {
   const feeds = useTopicFeeds();
 
   return (
@@ -38,7 +39,14 @@ export function TopicsView({ apiKeys, onNewTopic, onEdit, onDelete }: Props) {
       ) : (
         <div className="topic-list">
           {feeds.map((feed) => (
-            <NewsFeed key={feed.id} feed={feed} apiKeys={apiKeys} onEdit={onEdit} onDelete={onDelete} />
+            <NewsFeed
+              key={feed.id}
+              feed={feed}
+              apiKeys={apiKeys}
+              onEdit={onEdit}
+              onDelete={onDelete}
+              refreshToken={refreshToken}
+            />
           ))}
         </div>
       )}
