@@ -1,8 +1,43 @@
-import type { NewsData, NewsParams } from "../../types/widget";
+import type { NewsArticle, NewsData, NewsParams } from "../../types/widget";
+import { fetchVietnameseNews } from "./vietnamese";
 
-// Google News RSS — keyless, works from the extension (host_permissions bypass
-// CORS), and unlike NewsAPI's free tier it doesn't reject extension origins.
+async function parseRss(url: string, signal?: AbortSignal): Promise<NewsArticle[]> {
+  try {
+    const res = await fetch(url, { signal });
+    if (!res.ok) return [];
+    const xml = await res.text();
+    const doc = new DOMParser().parseFromString(xml, "text/xml");
+    if (doc.querySelector("parsererror")) return [];
+    return [...doc.querySelectorAll("item")]
+      .slice(0, 8)
+      .map((item) => {
+        const title = item.querySelector("title")?.textContent ?? "";
+        const link = item.querySelector("link")?.textContent ?? "#";
+        const source = item.querySelector("source")?.textContent ?? new URL(url).hostname;
+        const pubDate = item.querySelector("pubDate")?.textContent ?? "";
+        const parsed = pubDate ? new Date(pubDate) : null;
+        return {
+          title,
+          url: link,
+          source,
+          publishedAt: parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : "",
+        };
+      })
+      .filter((a) => a.title);
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchNews(params: NewsParams, signal?: AbortSignal): Promise<NewsData> {
+  if (params.sourceMode === "vietnamese") {
+    return fetchVietnameseNews(params.viPreferred, 20, signal);
+  }
+  if (params.sourceMode === "rss" && params.rssFeeds?.length) {
+    const results = await Promise.all(params.rssFeeds.map((u) => parseRss(u, signal)));
+    const articles = results.flat().slice(0, 20);
+    return { kind: "news", articles };
+  }
   const url =
     `https://news.google.com/rss/search?q=${encodeURIComponent(params.query)}` +
     `&hl=en-US&gl=US&ceid=US:en`;
@@ -16,7 +51,6 @@ export async function fetchNews(params: NewsParams, signal?: AbortSignal): Promi
   const items = [...doc.querySelectorAll("item")].slice(0, 6).map((item) => {
     const rawTitle = item.querySelector("title")?.textContent ?? "";
     const source = item.querySelector("source")?.textContent ?? "";
-    // Google News titles end with " - <Source>"; strip it since we show source separately.
     const title =
       source && rawTitle.endsWith(` - ${source}`)
         ? rawTitle.slice(0, -(source.length + 3))

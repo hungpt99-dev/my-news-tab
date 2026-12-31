@@ -3,16 +3,26 @@
   "name": "TailorTab",
   "version": "1.0.1",
   "description": "AI-powered personal dashboard that replaces your new tab page",
-  "chrome_url_overrides": { "newtab": "index.html" },
+  "chrome_url_overrides": {
+    "newtab": "index.html"
+  },
   "host_permissions": [
-    "https://site.api.espn.com/*",
-    "https://query1.finance.yahoo.com/*",
-    "https://news.google.com/*",
     "https://api.open-meteo.com/*",
+    "https://dantri.com.vn/*",
     "https://geocoding-api.open-meteo.com/*",
-    "https://smart-homepage-api.tailortab.workers.dev/*"
+    "https://news.google.com/*",
+    "https://query1.finance.yahoo.com/*",
+    "https://site.api.espn.com/*",
+    "https://smart-homepage-api.tailortab.workers.dev/*",
+    "https://thanhnien.vn/*",
+    "https://tienphong.vn/*",
+    "https://tuoitre.vn/*",
+    "https://vietnamnet.vn/*",
+    "https://vnexpress.net/*"
   ],
-  "optional_host_permissions": ["https://*/*"],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",

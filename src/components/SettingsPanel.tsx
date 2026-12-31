@@ -168,6 +168,37 @@ export function SettingsPanel({
             </button>
           </form>
         </section>
+      <section className="settings-section">
+        <h3>Data</h3>
+        <div style={{display:"flex",gap:"8px",flexWrap:"wrap"}}>
+          <button className="retry-btn" onClick={() => {
+            const keys = ["readArticles","savedArticles","articleSummaries","topicFeeds"];
+            const out: Record<string, unknown> = {};
+            for (const k of keys) {
+              try { out[k] = JSON.parse(localStorage.getItem("tabit."+k) || "null"); } catch { out[k]=null; }
+            }
+            const blob = new Blob([JSON.stringify(out,null,2)], {type:"application/json"});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href=url; a.download="tabit-export.json"; a.click();
+            URL.revokeObjectURL(url);
+          }}>Export data</button>
+          <label className="retry-btn" style={{cursor:"pointer"}}>
+            Import data
+            <input type="file" accept="application/json" style={{display:"none"}} onChange={(e)=>{
+              const f=e.target.files?.[0]; if(!f) return;
+              const r=new FileReader();
+              r.onload=()=>{ try {
+                const obj=JSON.parse(String(r.result));
+                for (const [k,v] of Object.entries(obj)) localStorage.setItem("tabit."+k, JSON.stringify(v));
+                alert("Imported. Reload page.");
+              } catch { alert("Invalid file"); } };
+              r.readAsText(f);
+            }} />
+          </label>
+          <button className="retry-btn" onClick={() => { if(confirm("Reset all data?")) { Object.keys(localStorage).filter(k=>k.startsWith("tabit.")).forEach(k=>localStorage.removeItem(k)); location.reload(); } }}>Reset to defaults</button>
+        </div>
+      </section>
       </div>
     </div>
   );

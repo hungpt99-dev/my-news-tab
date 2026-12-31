@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dashboard } from "./components/Dashboard";
+import { Sidebar } from "./components/Sidebar";
+import { SavedView } from "./components/SavedView";
 import { ProfileBar } from "./components/ProfileBar";
 import { ProfilePicker } from "./components/ProfilePicker";
 import { SettingsPanel } from "./components/SettingsPanel";
@@ -60,6 +62,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsPrefill, setSettingsPrefill] = useState<string | undefined>();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [view, setView] = useState("feed");
 
   const widgets = profileWidgets[activeProfile] ?? [];
 
@@ -112,6 +115,19 @@ export default function App() {
 
   const addWidget = useCallback(
     async (prompt: string) => {
+      const isVi = /việt|vietnam|bài báo|tin tức/i.test(prompt);
+      if (isVi) {
+        const preferred = ["VnExpress", "Tuổi Trẻ", "Dân Trí"];
+        const config: WidgetConfig = {
+          id: crypto.randomUUID(),
+          type: "news",
+          title: prompt.slice(0, 60),
+          createdAt: Date.now(),
+          params: { query: prompt, sourceMode: "vietnamese", viPreferred: preferred },
+        };
+        setActiveWidgets((prev) => [...prev, config]);
+        return;
+      }
       setParsing(true);
       try {
         const configs = await parsePrompt(prompt, Object.keys(apiKeys));
@@ -200,20 +216,26 @@ export default function App() {
   }, []);
 
   return (
-    <>
-      <Dashboard
-        widgets={widgets}
-        apiKeys={apiKeys}
-        parsing={parsing}
-        clockPrefs={{ hour12: prefs.hour12, timeZone: prefs.timeZone }}
-        profileName={getProfile(activeProfile).name}
-        onPrompt={addWidget}
-        onRemove={removeWidget}
-        onMappingResolved={handleMappingResolved}
-        onUpdateParams={updateWidgetParams}
-        onOpenSettings={openSettings}
-        onChangeProfile={() => setPickerOpen(true)}
-      />
+    <div className="app-shell">
+      <Sidebar active={view} onSelect={setView} />
+      <div className="app-main">
+        {view === "saved" ? (
+          <SavedView />
+        ) : (
+          <Dashboard
+            widgets={widgets}
+            apiKeys={apiKeys}
+            parsing={parsing}
+            clockPrefs={{ hour12: prefs.hour12, timeZone: prefs.timeZone }}
+            profileName={getProfile(activeProfile).name}
+            onPrompt={addWidget}
+            onRemove={removeWidget}
+            onMappingResolved={handleMappingResolved}
+            onUpdateParams={updateWidgetParams}
+            onOpenSettings={openSettings}
+            onChangeProfile={() => setPickerOpen(true)}
+          />
+        )}
 
       <ProfileBar
         onOpenSettings={() => openSettings()}
@@ -241,6 +263,7 @@ export default function App() {
           onClose={() => setSettingsOpen(false)}
         />
       )}
-    </>
+      </div>
+    </div>
   );
 }

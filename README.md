@@ -107,3 +107,9 @@ See [PRIVACY.md](PRIVACY.md). In short: no accounts, no ads, no analytics. Promp
 - **Agent reliability.** The agent occasionally picks an endpoint that returns no useful data; the widget then shows an error with a retry.
 - **Costs.** Only prompt parsing and mapping use OpenAI; curated widgets and profiles do not. The backend uses gpt-4o-mini and rate-limits per device.
 - **Web Store.** This ships with an opt-in broad-host permission and uses unofficial APIs; review the permissions and provider terms before publishing publicly.
+
+## Attribution
+
+Based on TailorTab by atinm12: https://github.com/atinm12/TailorTab
+
+License pending review (no LICENSE file in upstream).

@@ -1,5 +1,8 @@
 export interface NewsParams {
   query: string;
+  sourceMode?: "google" | "rss" | "vietnamese";
+  rssFeeds?: string[];
+  viPreferred?: string[];
 }
 
 export type StockRange = "1D" | "1W" | "1M";

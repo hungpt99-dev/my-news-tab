@@ -1,17 +1,31 @@
+/* Daily.dev tokens */
 :root {
-  --bg: #0f1117;
-  --bg-gradient: radial-gradient(ellipse 80% 50% at 50% -10%, #1d2240 0%, #0f1117 60%);
-  --card: #1a1d27;
-  --card-border: #262a38;
-  --card-hover: #1f2330;
-  --text: #e6e8ee;
-  --text-muted: #8b90a1;
-  --accent: #6366f1;
-  --accent-soft: rgba(99, 102, 241, 0.16);
-  --green: #34d399;
+  --bg-page: #0e1217;
+  --bg-card: #1c1f26;
+  --bg-card-hover: #232730;
+  --border: #2a2e37;
+  --text-primary: #ffffff;
+  --text-body: #e6e8eb;
+  --text-muted: #a8b3cf;
+  --accent-green: #a8ff35;
+  --accent-purple: #ce3df3;
+  --radius-card: 14px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 3px rgba(0,0,0,0.35);
+  --font-sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --bg: var(--bg-page);
+  --card: var(--bg-card);
+  --card-border: var(--border);
+  --card-hover: var(--bg-card-hover);
+  --text: var(--text-body);
+  --accent: var(--accent-green);
+  --accent-soft: rgba(168,255,53,0.16);
+  --green: var(--accent-green);
   --red: #f87171;
-  --radius: 14px;
+  --radius: var(--radius-card);
 }
+
 
 * {
   box-sizing: border-box;
@@ -1175,3 +1189,44 @@ a.generic-item-title:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---- Article cards (daily.dev) ---- */
+.article-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.15s, transform 0.15s;
+}
+.article-card:hover { border-color: var(--accent-green); transform: translateY(-1px); }
+.article-card.is-read { opacity: 0.55; }
+.article-card.is-read .article-title { font-weight: 400; }
+.article-row1 { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.article-source { color: var(--text-muted); font-size:12px; display:flex; align-items:center; gap:6px; }
+.article-favicon { width:16px; height:16px; border-radius:4px; background:var(--accent-purple); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; }
+.article-time { color: var(--text-muted); }
+.article-dot { color: var(--text-muted); }
+.save-btn { background:none; border:none; color:var(--text-muted); font-size:18px; cursor:pointer; }
+.save-btn.saved { color: var(--accent-green); }
+.article-title { display:block; color: var(--text-body); font-size:16px; font-weight:600; text-decoration:none; margin:4px 0; position:relative; padding-left:0; }
+.article-title:hover { color: var(--accent-green); }
+.unread-dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--accent-green); margin-right:8px; vertical-align:middle; }
+.article-summary { color: var(--text-body); font-size:14px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin:6px 0; }
+.article-row4 { display:flex; gap:10px; align-items:center; font-size:12px; color:var(--text-muted); }
+.article-tag { color: var(--accent-purple); }
+.article-unread-label { color: var(--accent-green); font-weight:600; }
+.news-toolbar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; align-items:center; }
+.news-toolbar button { background:var(--bg-card); border:1px solid var(--border); color:var(--text-body); border-radius:8px; padding:6px 10px; font-size:12px; cursor:pointer; }
+.news-toolbar button.active { background:var(--accent-green); color:#000; }
+.news-toolbar select { background:var(--bg-card); border:1px solid var(--border); color:var(--text-body); border-radius:8px; padding:6px; font-size:12px; }
+.source-multiselect { min-width:120px; }
+
+/* ---- Layout daily.dev ---- */
+.app-shell { display:flex; min-height:100vh; }
+.sidebar { width:240px; flex-shrink:0; background:var(--bg-card); border-right:1px solid var(--border); padding:16px; position:fixed; top:0; bottom:0; left:0; }
+.sidebar-logo { font-weight:700; font-size:18px; color:var(--accent-green); margin-bottom:16px; }
+.sidebar-item { display:block; width:100%; text-align:left; background:transparent; border:none; color:var(--text-muted); padding:10px 12px; border-radius:8px; cursor:pointer; font-size:14px; }
+.sidebar-item.active { background:rgba(168,255,53,0.12); color:var(--accent-green); }
+.app-main { margin-left:240px; flex:1; padding:24px; max-width:780px; margin-right:auto; }
+@media (max-width:900px) { .sidebar { width:64px; } .sidebar-item { font-size:0; } .app-main { margin-left:64px; } }

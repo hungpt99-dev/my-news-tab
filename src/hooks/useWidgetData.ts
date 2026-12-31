@@ -12,7 +12,7 @@ export type WidgetState =
 // Short-lived cache so rapid new-tab opens feel instant and we don't burn
 // through rate-limited free tiers (e.g. Alpha Vantage's 25 requests/day).
 const CACHE_PREFIX = "smart-homepage.cache.v2.";
-const CACHE_TTL_MS = 10 * 60 * 1000;
+const CACHE_TTL_MS = 20 * 60 * 1000;
 
 function cacheKey(config: WidgetConfig): string {
   // Keyed by id + a signature of params, EXCLUDING the generic `mapping` field.
@@ -30,6 +30,17 @@ function readCache(config: WidgetConfig): WidgetData | null {
     const { at, data } = JSON.parse(raw);
     if (typeof at !== "number" || Date.now() - at > CACHE_TTL_MS) return null;
     return data as WidgetData;
+  } catch {
+    return null;
+  }
+}
+
+function readStaleCache(config: WidgetConfig): WidgetData | null {
+  try {
+    const raw = localStorage.getItem(cacheKey(config));
+    if (!raw) return null;
+    const { data } = JSON.parse(raw);
+    return (data as WidgetData) ?? null;
   } catch {
     return null;
   }
@@ -107,6 +118,11 @@ export function useWidgetData(
             message: "Any-source widgets need permission to fetch from websites.",
             needsPermission: true,
           });
+          return;
+        }
+        const stale = readStaleCache(config);
+        if (stale) {
+          setState({ status: "success", data: stale });
           return;
         }
         const message = err instanceof Error ? err.message : "Something went wrong";
