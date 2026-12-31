@@ -286,7 +286,7 @@ export default function App() {
         />
         <div className="app-content" key={refreshToken}>
           {view === "saved" ? (
-            <SavedView />
+            <SavedView onGoFeed={() => setView("feed")} />
           ) : view === "topics" ? (
             <TopicsView
               apiKeys={apiKeys}
