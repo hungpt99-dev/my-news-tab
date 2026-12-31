@@ -82,6 +82,66 @@ function toWidgetConfig(raw: RawIntent, prompt: string): WidgetConfig | null {
 
 const MAX_WIDGETS = 8;
 
+const VI_RE = /(việt|vietnam|bài báo|tin tức|vnexpress|tuổi trẻ|dân trí|thanh niên|vietnamnet|tiền phong)/i;
+const VI_PRIORITY = ["VnExpress", "Tuổi Trẻ", "Dân Trí"];
+const COMPOUND_RE = /\b(?:and|also)\b|&|,|;/i;
+
+export function isVietnamesePrompt(prompt: string): boolean {
+  return VI_RE.test(prompt);
+}
+
+/** Pull the topic out of a Vietnamese request like "20 bài báo Việt Nam về kinh tế". */
+export function extractTopicQuery(prompt: string): string {
+  const afterVe = /\bvề\s+(.+)$/i.exec(prompt);
+  let q = afterVe ? afterVe[1] : prompt;
+  q = q
+    .replace(/\b(?:việt\s*nam|vietnam|bài báo|tin tức|mới nhất|hôm nay|news|articles?)\b/gi, " ")
+    .replace(/\b\d+\b/g, " ")
+    .replace(/[?!.]+$/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return q || prompt.trim();
+}
+
+/** Build a News widget pinned to Vietnamese sources with Google News fill. */
+export function buildVietnameseNewsConfig(prompt: string): WidgetConfig {
+  const query = extractTopicQuery(prompt);
+  return {
+    id: newId(),
+    type: "news",
+    title: `Vietnamese news: ${query}`.slice(0, 60),
+    createdAt: Date.now(),
+    params: { query, sourceMode: "vietnamese", viPreferred: [...VI_PRIORITY] },
+  };
+}
+
+/**
+ * For Vietnamese prompts, force any News widget to use Vietnamese sources first
+ * (VnExpress + Tuổi Trẻ + Dân Trí) with Google News filling remaining slots.
+ */
+function applyVietnameseRouting(configs: WidgetConfig[], prompt: string): WidgetConfig[] {
+  if (!isVietnamesePrompt(prompt)) return configs;
+  const compound = COMPOUND_RE.test(prompt);
+  let hasNews = false;
+  const routed = configs.map((c) => {
+    if (c.type !== "news") return c;
+    hasNews = true;
+    const query = compound ? c.params.query : extractTopicQuery(prompt) || c.params.query;
+    return {
+      ...c,
+      params: {
+        ...c.params,
+        query,
+        sourceMode: "vietnamese" as const,
+        viPreferred: [...VI_PRIORITY],
+      },
+    };
+  });
+  if (hasNews) return routed;
+  if (routed.every((c) => c.type === "unsupported")) return [buildVietnameseNewsConfig(prompt)];
+  return [...routed, buildVietnameseNewsConfig(prompt)];
+}
+
 /**
  * Parse a natural-language prompt into one or more WidgetConfigs via the backend
  * (which holds the OpenAI key and rate-limits per device). A compound prompt
@@ -104,11 +164,13 @@ export async function parsePrompt(prompt: string, keyNames: string[] = []): Prom
       .filter((c): c is WidgetConfig => c !== null);
 
     if (configs.length === 0) {
+      if (isVietnamesePrompt(prompt)) return [buildVietnameseNewsConfig(prompt)];
       return [unsupported(prompt, undefined, "Couldn't interpret that — try rephrasing it.")];
     }
-    return configs;
+    return applyVietnameseRouting(configs, prompt);
   } catch (err) {
     console.error("Prompt parsing failed:", err);
+    if (isVietnamesePrompt(prompt)) return [buildVietnameseNewsConfig(prompt)];
     const message = err instanceof Error ? err.message : "Unknown error";
     return [unsupported(prompt, undefined, message)];
   }

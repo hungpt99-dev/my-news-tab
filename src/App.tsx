@@ -10,7 +10,11 @@ import { ProfileBar } from "./components/ProfileBar";
 import { ProfilePicker } from "./components/ProfilePicker";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { randomBackground } from "./services/backgrounds";
-import { parsePrompt } from "./services/intentParser";
+import {
+  buildVietnameseNewsConfig,
+  isVietnamesePrompt,
+  parsePrompt,
+} from "./services/intentParser";
 import {
   defaultCity,
   getProfile,
@@ -133,17 +137,11 @@ export default function App() {
 
   const addWidget = useCallback(
     async (prompt: string) => {
-      const isVi = /việt|vietnam|bài báo|tin tức/i.test(prompt);
-      if (isVi) {
-        const preferred = ["VnExpress", "Tuổi Trẻ", "Dân Trí"];
-        const config: WidgetConfig = {
-          id: crypto.randomUUID(),
-          type: "news",
-          title: prompt.slice(0, 60),
-          createdAt: Date.now(),
-          params: { query: prompt, sourceMode: "vietnamese", viPreferred: preferred },
-        };
-        setActiveWidgets((prev) => [...prev, config]);
+      // Pure Vietnamese news request: route straight to Vietnamese sources.
+      // Compound prompts still go through the backend and get post-processed.
+      const compound = /\b(?:and|also)\b|&|,|;/i.test(prompt);
+      if (isVietnamesePrompt(prompt) && !compound) {
+        setActiveWidgets((prev) => [...prev, buildVietnameseNewsConfig(prompt)]);
         return;
       }
       setParsing(true);

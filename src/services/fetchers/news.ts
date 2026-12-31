@@ -34,7 +34,7 @@ async function parseRss(url: string, signal?: AbortSignal): Promise<NewsArticle[
 
 export async function fetchNews(params: NewsParams, signal?: AbortSignal): Promise<NewsData> {
   if (params.sourceMode === "vietnamese") {
-    return fetchVietnameseNews(params.viPreferred, 20, signal);
+    return fetchVietnameseNews(params.viPreferred, 20, signal, params.query);
   }
   if (params.sourceMode === "rss" && params.rssFeeds?.length) {
     const results = await Promise.all(params.rssFeeds.map((u) => parseRss(u, signal)));
