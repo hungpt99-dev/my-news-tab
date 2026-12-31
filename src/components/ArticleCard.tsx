@@ -35,10 +35,19 @@ export function ArticleCard({ article, summary, read, saved, onRead, onSave, onU
         <button
           className={`save-btn ${saved ? "saved" : ""}`}
           onClick={() => (saved ? onUnsave(id) : onSave(article))}
-          aria-label={saved ? "Unsave" : "Save for later"}
-          title={saved ? "Saved" : "Save"}
+          aria-label={saved ? "Unsave article" : "Save article for later"}
+          aria-pressed={saved}
+          title={saved ? "Saved — click to remove" : "Save for later"}
         >
-          {saved ? "★" : "☆"}
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path
+              d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.2L5 21V4.5a1 1 0 0 1 1-1Z"
+              fill={saved ? "currentColor" : "none"}
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
+          </svg>
         </button>
       </div>
       <a

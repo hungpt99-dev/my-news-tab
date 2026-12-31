@@ -1,152 +1,94 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { NewsData } from "../../types/widget";
 import { ArticleCard } from "../ArticleCard";
 import { articleId } from "../../utils/articleId";
-import { loadJSON, saveJSON } from "../../storage/tabStorage";
-import type { SavedArticle } from "../../types/tab";
+import {
+  markAllRead,
+  markRead,
+  saveArticle,
+  setFilter,
+  unsaveArticle,
+  useFilterState,
+  useReadIds,
+  useSavedArticles,
+  useSummaries,
+} from "../../storage/readerStore";
 
-const READ_KEY = "readArticles";
-const SAVED_KEY = "savedArticles";
-const SUMMARIES_KEY = "articleSummaries";
-
-function loadRead(): Set<string> {
-  const store = loadJSON<{ v: number; ids: string[] }>(READ_KEY, { v: 1, ids: [] });
-  return new Set(store.ids ?? []);
+interface Props {
+  data: NewsData;
+  widgetId: string;
 }
 
-function saveRead(ids: Set<string>) {
-  saveJSON(READ_KEY, { v: 1, ids: [...ids] });
-}
+export function NewsWidget({ data, widgetId }: Props) {
+  const readIds = useReadIds();
+  const savedItems = useSavedArticles();
+  const summaries = useSummaries();
+  const filter = useFilterState(widgetId);
 
-function loadSaved(): SavedArticle[] {
-  const store = loadJSON<{ v: number; items: SavedArticle[] }>(SAVED_KEY, { v: 1, items: [] });
-  return store.items ?? [];
-}
-
-function saveSaved(items: SavedArticle[]) {
-  saveJSON(SAVED_KEY, { v: 1, items });
-}
-
-function loadSummaries(): Record<string, string> {
-  const store = loadJSON<{ v: number; map: Record<string, string> }>(SUMMARIES_KEY, { v: 1, map: {} });
-  return store.map ?? {};
-}
-
-function saveSummaries(map: Record<string, string>) {
-  saveJSON(SUMMARIES_KEY, { v: 1, map });
-}
-
-function trimSummary(text: string): string {
-  const t = text.trim().replace(/\s+/g, " ");
-  return t.length > 140 ? t.slice(0, 140) + "…" : t;
-}
-
-export function NewsWidget({ data }: { data: NewsData }) {
-  const [read, setRead] = useState<Set<string>>(() => loadRead());
-  const [saved, setSaved] = useState<SavedArticle[]>(() => loadSaved());
-  const [summaries, setSummaries] = useState<Record<string, string>>(() => loadSummaries());
-  const [filter, setFilter] = useState<"all" | "unread">("all");
-  const [sourceFilter, setSourceFilter] = useState<string[]>([]);
-  const [sortBy, setSortBy] = useState<"newest" | "source">("newest");
-
-  const savedIds = useMemo(() => new Set(saved.map((s) => s.id)), [saved]);
+  const readSet = useMemo(() => new Set(readIds), [readIds]);
+  const savedSet = useMemo(() => new Set(savedItems.map((s) => s.id)), [savedItems]);
 
   const sources = useMemo(() => {
-    const s = new Set(data.articles.map((a) => a.source));
+    const s = new Set(data.articles.map((a) => a.source).filter(Boolean));
     return [...s];
   }, [data.articles]);
 
   const filtered = useMemo(() => {
-    let list = data.articles.map((a) => {
-      const id = articleId(a);
-      // ensure summary cached (fallback)
-      if (!summaries[id]) {
-        const fallback = trimSummary(a.title);
-        const next = { ...summaries, [id]: fallback };
-        setSummaries(next);
-        saveSummaries(next);
-      }
-      return a;
-    });
-    if (filter === "unread") list = list.filter((a) => !read.has(articleId(a)));
-    if (sourceFilter.length) list = list.filter((a) => sourceFilter.includes(a.source));
-    if (sortBy === "source") list = [...list].sort((a, b) => a.source.localeCompare(b.source));
+    let list = data.articles;
+    if (filter.readFilter === "unread") list = list.filter((a) => !readSet.has(articleId(a)));
+    if (filter.sourceFilter.length > 0) {
+      list = list.filter((a) => filter.sourceFilter.includes(a.source));
+    }
+    if (filter.sortBy === "source") {
+      list = [...list].sort((a, b) => a.source.localeCompare(b.source));
+    }
     return list;
-  }, [data.articles, filter, sourceFilter, sortBy, read, summaries]);
-
-  function markRead(id: string) {
-    setRead((prev) => {
-      const next = new Set(prev);
-      next.add(id);
-      saveRead(next);
-      return next;
-    });
-  }
-
-  function markAllRead() {
-    setRead((prev) => {
-      const next = new Set(prev);
-      data.articles.forEach((a) => next.add(articleId(a)));
-      saveRead(next);
-      return next;
-    });
-  }
-
-  function saveArticle(article: (typeof data.articles)[number]) {
-    const id = articleId(article);
-    const item: SavedArticle = {
-      v: 1,
-      id,
-      title: article.title,
-      url: article.url,
-      source: article.source,
-      summary: summaries[id],
-      savedAt: Date.now(),
-    };
-    const next = [...saved, item];
-    setSaved(next);
-    saveSaved(next);
-  }
-
-  function unsave(id: string) {
-    const next = saved.filter((s) => s.id !== id);
-    setSaved(next);
-    saveSaved(next);
-  }
+  }, [data.articles, filter, readSet]);
 
   if (data.articles.length === 0) {
-    return <p className="widget-muted">No recent articles found.</p>;
+    return (
+      <div className="empty-inline">
+        <p className="widget-muted">No articles found right now.</p>
+      </div>
+    );
   }
 
   return (
     <div className="news-widget">
       <div className="news-toolbar">
-        <div className="news-filters">
-          <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>
+        <div className="news-filters" role="group" aria-label="Read filter">
+          <button
+            className={filter.readFilter === "all" ? "active" : ""}
+            onClick={() => setFilter(widgetId, { readFilter: "all" })}
+          >
             All
           </button>
-          <button className={filter === "unread" ? "active" : ""} onClick={() => setFilter("unread")}>
+          <button
+            className={filter.readFilter === "unread" ? "active" : ""}
+            onClick={() => setFilter(widgetId, { readFilter: "unread" })}
+          >
             Unread only
           </button>
         </div>
         <div className="news-actions">
           <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as "newest" | "source")}
-            aria-label="Sort"
+            value={filter.sortBy}
+            onChange={(e) => setFilter(widgetId, { sortBy: e.target.value as "newest" | "source" })}
+            aria-label="Sort articles"
           >
             <option value="newest">Newest</option>
             <option value="source">Source</option>
           </select>
           <select
             multiple
-            value={sourceFilter}
+            value={filter.sourceFilter}
             onChange={(e) => {
               const vals = [...e.target.selectedOptions].map((o) => o.value);
-              setSourceFilter(vals);
+              setFilter(widgetId, { sourceFilter: vals });
             }}
-            aria-label="Source filter"
+            aria-label="Filter by source"
             className="source-multiselect"
+            title="Filter by source (Ctrl/Cmd-click to select multiple)"
           >
             {sources.map((s) => (
               <option key={s} value={s}>
@@ -154,27 +96,35 @@ export function NewsWidget({ data }: { data: NewsData }) {
               </option>
             ))}
           </select>
-          <button onClick={markAllRead}>Mark all as read</button>
+          <button onClick={() => markAllRead(data.articles.map(articleId))}>Mark all as read</button>
         </div>
       </div>
-      <ul className="news-list">
-        {filtered.map((a) => {
-          const id = articleId(a);
-          return (
-            <li key={id}>
-              <ArticleCard
-                article={a}
-                summary={summaries[id]}
-                read={read.has(id)}
-                saved={savedIds.has(id)}
-                onRead={markRead}
-                onSave={saveArticle}
-                onUnsave={unsave}
-              />
-            </li>
-          );
-        })}
-      </ul>
+      {filtered.length === 0 ? (
+        <div className="empty-inline">
+          <p className="widget-muted">
+            {filter.readFilter === "unread" ? "You're all caught up — no unread articles." : "No articles match these filters."}
+          </p>
+        </div>
+      ) : (
+        <ul className="news-list">
+          {filtered.map((a) => {
+            const id = articleId(a);
+            return (
+              <li key={id}>
+                <ArticleCard
+                  article={a}
+                  summary={summaries[id]}
+                  read={readSet.has(id)}
+                  saved={savedSet.has(id)}
+                  onRead={markRead}
+                  onSave={(article) => saveArticle(article, summaries[articleId(article)])}
+                  onUnsave={unsaveArticle}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

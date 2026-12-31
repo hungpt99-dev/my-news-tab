@@ -1,5 +1,4 @@
 export interface SavedArticle {
-  v: 1;
   id: string;
   title: string;
   url: string;
@@ -9,17 +8,16 @@ export interface SavedArticle {
 }
 
 export interface TopicFeed {
-  v: 1;
   id: string;
   title: string;
   query: string;
   sourceMode: "google" | "rss" | "vietnamese";
   rssFeeds?: string[];
+  viPreferred?: string[];
   createdAt: number;
 }
 
 export interface FilterState {
-  v: 1;
   readFilter: "all" | "unread";
   sourceFilter: string[];
   sortBy: "newest" | "source";
@@ -49,4 +47,9 @@ export interface SavedArticlesStore {
 export interface TopicFeedsStore {
   v: 1;
   feeds: TopicFeed[];
+}
+
+export interface FiltersStore {
+  v: 1;
+  byWidget: Record<string, FilterState>;
 }

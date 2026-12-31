@@ -89,7 +89,7 @@ export function WidgetCard({
     const data = state.data;
     switch (data.kind) {
       case "news":
-        body = <NewsWidget data={data} />;
+        body = <NewsWidget data={data} widgetId={config.id} />;
         break;
       case "stocks":
         body = <StockWidget data={data} />;
