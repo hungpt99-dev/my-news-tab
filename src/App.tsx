@@ -4,12 +4,12 @@ import { NewsFeed } from "./components/NewsFeed";
 import { Sidebar } from "./components/Sidebar";
 import { SavedView } from "./components/SavedView";
 import { SearchView } from "./components/SearchView";
+import { SettingsView } from "./components/SettingsView";
 import { TopBar } from "./components/TopBar";
 import { TopicEditor, type TopicInput } from "./components/TopicEditor";
 import { TopicsView } from "./components/TopicsView";
 import { ProfileBar } from "./components/ProfileBar";
 import { ProfilePicker } from "./components/ProfilePicker";
-import { SettingsPanel } from "./components/SettingsPanel";
 import { randomBackground } from "./services/backgrounds";
 import {
   buildVietnameseNewsConfig,
@@ -76,7 +76,6 @@ export default function App() {
 
   const [background, setBackground] = useState<string | null>(() => loadBackgroundImage());
   const [parsing, setParsing] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsPrefill, setSettingsPrefill] = useState<string | undefined>();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [view, setView] = useState("feed");
@@ -229,7 +228,7 @@ export default function App() {
 
   const openSettings = useCallback((prefill?: string) => {
     setSettingsPrefill(prefill);
-    setSettingsOpen(true);
+    setView("settings");
   }, []);
 
   // --- topics
@@ -275,7 +274,13 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Sidebar active={view} onSelect={setView} />
+      <Sidebar
+        active={view}
+        onSelect={(next) => {
+          if (next !== "settings") setSettingsPrefill(undefined);
+          setView(next);
+        }}
+      />
       <div className="app-main">
         <TopBar
           search={searchQuery}
@@ -294,6 +299,14 @@ export default function App() {
               onNewTopic={openNewTopic}
               onEdit={openEditTopic}
               onDelete={handleRemoveTopic}
+            />
+          ) : view === "settings" ? (
+            <SettingsView
+              apiKeys={apiKeys}
+              prefs={prefs}
+              prefillName={settingsPrefill}
+              onSaveKeys={handleSaveKeys}
+              onUpdatePrefs={updatePrefs}
             />
           ) : (
             <>
@@ -353,16 +366,6 @@ export default function App() {
         />
       )}
 
-      {settingsOpen && (
-        <SettingsPanel
-          apiKeys={apiKeys}
-          prefs={prefs}
-          prefillName={settingsPrefill}
-          onSaveKeys={handleSaveKeys}
-          onUpdatePrefs={updatePrefs}
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
     </div>
   );
 }
