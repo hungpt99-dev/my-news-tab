@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import type { TopicFeed } from "../types/tab";
 import { VIETNAMESE_FEEDS, VIETNAMESE_PRIORITY } from "../services/fetchers/vietnamese";
+import { isSafeHttpsUrl } from "../ai/safety";
+import { requestOriginPermission } from "../permissions";
 
 export interface TopicInput {
   title: string;
@@ -30,8 +32,9 @@ export function TopicEditor({ initial, onSave, onClose }: Props) {
     setViPreferred((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));
   }
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
+    setError("");
     const q = query.trim();
     const t = title.trim() || q.slice(0, 60) || "Untitled topic";
     if (sourceMode !== "rss" && !q) {
@@ -41,10 +44,21 @@ export function TopicEditor({ initial, onSave, onClose }: Props) {
     const feeds = rssText
       .split(/\s*\n\s*/)
       .map((s) => s.trim())
-      .filter((s) => /^https?:\/\//i.test(s));
-    if (sourceMode === "rss" && feeds.length === 0) {
-      setError("Add at least one RSS/Atom URL (one per line).");
-      return;
+      .filter(Boolean);
+    if (sourceMode === "rss") {
+      if (feeds.length === 0) {
+        setError("Add at least one RSS/Atom URL (one per line).");
+        return;
+      }
+      if (!feeds.every(isSafeHttpsUrl)) {
+        setError("Use public HTTPS RSS/Atom URLs only (no localhost or private IPs).");
+        return;
+      }
+      const granted = await requestOriginPermission(feeds);
+      if (!granted) {
+        setError("Permission to access these RSS hosts was not granted.");
+        return;
+      }
     }
     const input: TopicInput = {
       title: t,

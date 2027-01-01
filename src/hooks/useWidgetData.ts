@@ -8,7 +8,13 @@ import type { GenericMapping, WidgetConfig, WidgetData } from "../types/widget";
 export type WidgetState =
   | { status: "loading" }
   | { status: "success"; data: WidgetData; fetchedAt: number; stale: boolean }
-  | { status: "error"; message: string; keyName?: string; needsPermission?: boolean };
+  | {
+      status: "error";
+      message: string;
+      keyName?: string;
+      needsPermission?: boolean;
+      permissionOrigin?: string;
+    };
 
 const CACHE_TTL_MS = 20 * 60 * 1000;
 
@@ -105,8 +111,9 @@ export function useWidgetData(
         if (err instanceof PermissionNeededError) {
           setState({
             status: "error",
-            message: "Any-source widgets need permission to fetch from websites.",
+            message: err.message,
             needsPermission: true,
+            permissionOrigin: err.originPattern,
           });
           return;
         }

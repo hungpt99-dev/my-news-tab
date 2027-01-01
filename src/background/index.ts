@@ -14,6 +14,7 @@ import {
   validateShapeResponse,
   validateSummaryResponse,
 } from "../ai/validation";
+import { fetchArticleText } from "./article";
 import { deleteApiKey, getApiKey, hasApiKey, saveApiKey } from "./keyStore";
 import { callOpenAiJson, fail, testOpenAiKey, toAiError } from "./openai";
 import { clearParseCache, getCachedParse, setCachedParse } from "./parseCache";
@@ -115,11 +116,14 @@ export async function handleAiMessage(message: AiRequest): Promise<AiResult<unkn
         const rawDescription = typeof message.description === "string" ? message.description : "";
         const description = extractReadableText(rawDescription).slice(0, 1500);
         const fallback = fallbackSummaryText(title, description);
-        const source = description;
-        if (!source) return ok({ summary: fallback, usedFallback: true });
+        const url = typeof message.url === "string" ? message.url : undefined;
 
         const apiKey = await getApiKey();
+        const pageText = apiKey ? await fetchArticleText(url) : "";
+        const source = [description, pageText].filter(Boolean).join("\n").slice(0, 4000);
+        if (!source) return ok({ summary: fallback, usedFallback: true });
         if (!apiKey) fail("NO_KEY", "Add your OpenAI API key in Settings to summarize articles.");
+
         const summary = await callOpenAiJson(
           apiKey,
           SUMMARY_SYSTEM_PROMPT,

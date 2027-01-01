@@ -1,4 +1,5 @@
-import { hasAgentPermission } from "../../permissions";
+import { hasOriginPermission } from "../../permissions";
+import { isSafeHttpsUrl, originPatternForUrl } from "../../ai/safety";
 import type { ApiKeys } from "../../storage/apiKeyStorage";
 import type { GenericData, GenericMapping, GenericParams } from "../../types/widget";
 import { getPath, getPathString } from "../../utils/getPath";
@@ -12,10 +13,10 @@ export class KeyMissingError extends Error {
   }
 }
 
-/** Thrown when the user hasn't yet granted the broad host permission the agent needs. */
+/** Thrown when the user hasn't yet granted host permission for the widget's exact origin. */
 export class PermissionNeededError extends Error {
-  constructor() {
-    super("This widget needs permission to fetch from any site.");
+  constructor(public originPattern: string) {
+    super(`This widget needs permission to access ${originPattern.replace(/^https:\/\//, "").replace(/\/\*$/, "")}.`);
     this.name = "PermissionNeededError";
   }
 }
@@ -68,14 +69,19 @@ export async function fetchGeneric(
   if (request.needsKey && !keys[request.needsKey]) {
     throw new KeyMissingError(request.needsKey);
   }
-  // The agent fetches arbitrary public APIs straight from the user's browser
-  // (their IP, no datacenter blocks). That needs the opt-in "all sites" grant.
-  if (!(await hasAgentPermission())) {
-    throw new PermissionNeededError();
-  }
 
-  // Substitute any user-saved keys into the URL/headers, then fetch directly.
+  // Substitute any user-saved keys into the URL/headers, then validate and fetch directly.
   const url = substitute(request.url, keys);
+  if (!isSafeHttpsUrl(url)) {
+    throw new Error("Only public HTTPS URLs are allowed.");
+  }
+  const pattern = originPatternForUrl(url);
+  if (!pattern) {
+    throw new Error("Only public HTTPS URLs are allowed.");
+  }
+  if (!(await hasOriginPermission(url))) {
+    throw new PermissionNeededError(pattern);
+  }
   const headers: Record<string, string> = {};
   for (const [k, v] of Object.entries(request.headers ?? {})) {
     headers[k] = substitute(v, keys);

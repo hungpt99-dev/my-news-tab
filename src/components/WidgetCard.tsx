@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useWidgetData } from "../hooks/useWidgetData";
-import { requestAgentPermission } from "../permissions";
+import { requestOriginPermission } from "../permissions";
 import type { ApiKeys } from "../storage/apiKeyStorage";
 import type { GenericMapping, WidgetConfig } from "../types/widget";
 import { formatUpdatedAgo } from "../utils/formatDate";
@@ -73,14 +73,18 @@ export function WidgetCard({
         {state.needsPermission ? (
           <button
             className="retry-btn"
+            title={state.permissionOrigin}
             onClick={() => {
               // Called within the click (user gesture) so Chrome's prompt is allowed.
-              requestAgentPermission().then((granted) => {
+              const target =
+                state.permissionOrigin ??
+                (config.type === "generic" ? config.params.request.url : "");
+              requestOriginPermission(target).then((granted) => {
                 if (granted) state.retry();
               });
             }}
           >
-            Enable any-source widgets
+            Allow site access
           </button>
         ) : state.keyName ? (
           <button className="retry-btn" onClick={() => onOpenSettings(state.keyName)}>

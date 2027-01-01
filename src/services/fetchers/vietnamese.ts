@@ -1,4 +1,5 @@
 import type { NewsArticle, NewsData } from "../../types/widget";
+import { isSafeHttpsUrl } from "../../ai/safety";
 import { stripHtml } from "../../utils/html";
 
 export const VIETNAMESE_FEEDS: { name: string; url: string }[] = [
@@ -40,6 +41,7 @@ function parseRssItems(xml: string, sourceName: string): NewsArticle[] {
 }
 
 async function fetchOne(feed: { name: string; url: string }, signal?: AbortSignal): Promise<NewsArticle[]> {
+  if (!isSafeHttpsUrl(feed.url)) return [];
   try {
     const res = await fetch(feed.url, { signal });
     if (!res.ok) return [];
@@ -61,6 +63,7 @@ async function fetchGoogleNewsRss(
   const url =
     `https://news.google.com/rss/search?q=${encodeURIComponent(query)}` +
     `&hl=vi&gl=VN&ceid=VN:vi`;
+  if (!isSafeHttpsUrl(url)) return [];
   try {
     const res = await fetch(url, { signal });
     if (!res.ok) return [];

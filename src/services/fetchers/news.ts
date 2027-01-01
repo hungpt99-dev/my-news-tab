@@ -1,8 +1,10 @@
 import type { NewsArticle, NewsData, NewsParams } from "../../types/widget";
+import { isSafeHttpsUrl } from "../../ai/safety";
 import { stripHtml } from "../../utils/html";
 import { fetchVietnameseNews } from "./vietnamese";
 
 async function parseRss(url: string, signal?: AbortSignal): Promise<NewsArticle[]> {
+  if (!isSafeHttpsUrl(url)) return [];
   try {
     const res = await fetch(url, { signal });
     if (!res.ok) return [];
