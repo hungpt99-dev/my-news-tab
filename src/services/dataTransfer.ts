@@ -12,17 +12,20 @@ import {
   saveProfileWidgets,
   type ProfileWidgets,
 } from "../storage/profileStorage";
-import { loadJSON, saveJSON } from "../storage/tabStorage";
-import type {
-  ArticleSummariesStore,
-  FilterState,
-  FiltersStore,
-  ReadArticlesStore,
-  SavedArticle,
-  SavedArticlesStore,
-  TopicFeed,
-  TopicFeedsStore,
-} from "../types/tab";
+import {
+  ARTICLE_SUMMARIES_KEY,
+  FILTERS_KEY,
+  READ_ARTICLES_KEY,
+  SAVED_ARTICLES_KEY,
+  TOPIC_FEEDS_KEY,
+  loadArticleSummaries,
+  loadFilters,
+  loadReadArticles,
+  loadSavedArticles,
+  loadTopicFeeds,
+} from "../storage/readerStore";
+import { saveJSON } from "../storage/tabStorage";
+import type { FilterState, SavedArticle, TopicFeed } from "../types/tab";
 import type { WidgetConfig } from "../types/widget";
 
 export const EXPORT_APP_ID = "my-news-tab";
@@ -49,11 +52,6 @@ export interface ExportBundle {
 export function exportData(): ExportBundle {
   const profileWidgets = loadProfileWidgets();
   const activeProfile = loadActiveProfile() ?? "custom";
-  const read = loadJSON<ReadArticlesStore>("readArticles", { v: 1, ids: [] });
-  const saved = loadJSON<SavedArticlesStore>("savedArticles", { v: 1, items: [] });
-  const summaries = loadJSON<ArticleSummariesStore>("articleSummaries", { v: 1, map: {} });
-  const topics = loadJSON<TopicFeedsStore>("topicFeeds", { v: 1, feeds: [] });
-  const filters = loadJSON<FiltersStore>("filters", { v: 1, byWidget: {} });
 
   return {
     app: EXPORT_APP_ID,
@@ -63,11 +61,11 @@ export function exportData(): ExportBundle {
     profiles: profileWidgets,
     activeProfile,
     localCity: loadLocalCity(),
-    topicFeeds: Array.isArray(topics.feeds) ? topics.feeds : [],
-    savedArticles: Array.isArray(saved.items) ? saved.items : [],
-    readArticles: Array.isArray(read.ids) ? read.ids : [],
-    articleSummaries: summaries.map && typeof summaries.map === "object" ? summaries.map : {},
-    filters: filters.byWidget && typeof filters.byWidget === "object" ? filters.byWidget : {},
+    topicFeeds: loadTopicFeeds(),
+    savedArticles: loadSavedArticles(),
+    readArticles: loadReadArticles(),
+    articleSummaries: loadArticleSummaries(),
+    filters: loadFilters(),
     settings: loadPrefs(),
   };
 }
@@ -127,51 +125,53 @@ function asArray<T>(v: unknown): T[] {
   return Array.isArray(v) ? (v as T[]) : [];
 }
 
+function stringMap(v: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  for (const [key, value] of Object.entries(v as Record<string, unknown>)) {
+    if (typeof value === "string") out[key] = value;
+  }
+  return out;
+}
+
 /** Merge an export bundle into localStorage (union by id; incoming wins ties). */
 export function applyImport(bundle: ExportBundle): void {
   // readArticles: union
-  const prevRead = loadJSON<ReadArticlesStore>("readArticles", { v: 1, ids: [] }).ids ?? [];
-  const readIds = [...new Set([...prevRead, ...asArray<string>(bundle.readArticles)])];
-  saveJSON("readArticles", { v: 1, ids: readIds } satisfies ReadArticlesStore);
+  const prevRead = loadReadArticles();
+  const readIds = [...new Set([...prevRead, ...asArray<string>(bundle.readArticles)])].filter(
+    (id): id is string => typeof id === "string",
+  );
+  saveJSON(READ_ARTICLES_KEY, readIds);
 
   // savedArticles: merge by id
-  const prevSaved = loadJSON<SavedArticlesStore>("savedArticles", { v: 1, items: [] }).items ?? [];
+  const prevSaved = loadSavedArticles();
   const savedMap = new Map<string, SavedArticle>();
   for (const a of [...prevSaved, ...asArray<SavedArticle>(bundle.savedArticles)]) {
     if (a && typeof a.id === "string") savedMap.set(a.id, a);
   }
-  saveJSON("savedArticles", {
-    v: 1,
-    items: [...savedMap.values()].sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0)),
-  } satisfies SavedArticlesStore);
+  saveJSON(
+    SAVED_ARTICLES_KEY,
+    [...savedMap.values()].sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0)),
+  );
 
   // articleSummaries: merge
-  const prevSummaries = loadJSON<ArticleSummariesStore>("articleSummaries", { v: 1, map: {} }).map ?? {};
-  const incomingSummaries =
-    bundle.articleSummaries && typeof bundle.articleSummaries === "object"
-      ? bundle.articleSummaries
-      : {};
-  saveJSON("articleSummaries", {
-    v: 1,
-    map: { ...prevSummaries, ...incomingSummaries },
-  } satisfies ArticleSummariesStore);
+  const prevSummaries = loadArticleSummaries();
+  const incomingSummaries = stringMap(bundle.articleSummaries);
+  saveJSON(ARTICLE_SUMMARIES_KEY, { ...prevSummaries, ...incomingSummaries });
 
   // topicFeeds: merge by id
-  const prevTopics = loadJSON<TopicFeedsStore>("topicFeeds", { v: 1, feeds: [] }).feeds ?? [];
+  const prevTopics = loadTopicFeeds();
   const topicMap = new Map<string, TopicFeed>();
   for (const f of [...prevTopics, ...asArray<TopicFeed>(bundle.topicFeeds)]) {
     if (f && typeof f.id === "string") topicMap.set(f.id, f);
   }
-  saveJSON("topicFeeds", { v: 1, feeds: [...topicMap.values()] } satisfies TopicFeedsStore);
+  saveJSON(TOPIC_FEEDS_KEY, [...topicMap.values()]);
 
   // filters: merge by widget id
-  const prevFilters = loadJSON<FiltersStore>("filters", { v: 1, byWidget: {} }).byWidget ?? {};
+  const prevFilters = loadFilters();
   const incomingFilters =
     bundle.filters && typeof bundle.filters === "object" ? bundle.filters : {};
-  saveJSON("filters", {
-    v: 1,
-    byWidget: { ...prevFilters, ...incomingFilters },
-  } satisfies FiltersStore);
+  saveJSON(FILTERS_KEY, { ...prevFilters, ...incomingFilters });
 
   // profiles / widgets: merge per profile by widget id
   const prevProfiles = loadProfileWidgets();
