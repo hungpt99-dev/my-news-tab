@@ -1,6 +1,6 @@
 # My News Tab — your AI news reader, on your new tab
 
-Type a sentence. Get a live news reader. Local-first, keyless by default, and built for Vietnamese sources.
+Type a sentence. Get a live news reader. Bring your own OpenAI key, keep everything local, and leave the server behind.
 
 [Docs](#feature-catalog) · [Getting started](#quick-start) · [Why](#what-is-my-news-tab) · [FAQ](#faq)
 
@@ -8,22 +8,24 @@ Type a sentence. Get a live news reader. Local-first, keyless by default, and bu
 
 My News Tab replaces Chrome's new tab page with a daily.dev-style reader. Pick a profile for curated live widgets, or describe what you want in plain language — *"20 bài báo Việt Nam về kinh tế"*, *"TSLA stock price"*, *"weather in Austin"* — and a small AI agent turns it into live widgets.
 
+It is **BYOK** (bring your own key): paste your OpenAI API key once in Settings, and the extension's background service worker calls OpenAI directly with it. There is no backend server to deploy, no account, no ads, and no analytics. Built-in widgets and Vietnamese news prompts work without any key.
+
 News articles get read/unread state, two-line summaries, bookmarks, topic feeds, source filters, and a global search. Vietnamese prompts prefer VnExpress, Tuổi Trẻ, and Dân Trí, then fill remaining slots from Google News.
 
-Everything is local-first: widgets, topics, reads, saves, summaries, filters, and settings live in `localStorage`. No account, no ads, no analytics.
+Everything is local-first: widgets, topics, reads, saves, summaries, filters, and settings live in `localStorage`; the OpenAI key lives in `chrome.storage.local` and is read only by the service worker.
 
 ## Highlights
 
+- **Bring your own OpenAI key** — paste it once in Settings; only the background service worker reads it for API calls.
+- **No server** — prompts, widget shaping, and summaries go directly from the extension to OpenAI.
+- **Keyless built-in widgets** — News, Stocks, Watchlist, Sports, and Weather work without an account or key.
 - **Natural-language feeds** — type `20 bài báo Việt Nam về kinh tế` and get a live Vietnamese news widget.
-- **Read/unread state** — clicked articles dim to 55% and stay dimmed across new-tab reloads.
-- **Topic feeds** — multiple independent news feeds with rename/delete and three source modes.
-- **Saved articles** — bookmark any article and reopen it from the Saved view.
 - **Vietnamese sources** — VnExpress, Tuổi Trẻ, Dân Trí, Thanh Niên, VietnamNet, Tiền Phong, with Google News fallback.
-- **Article summaries** — two-line summaries cached per article; backend AI when available, RSS fallback otherwise.
-- **Search and filters** — search loaded titles and summaries; filter per widget by read state, source, and sort order.
+- **Read/unread state** — clicked articles dim to 55% and stay dimmed across new-tab reloads.
+- **Topic feeds and saved articles** — multiple independent news feeds, plus bookmarks you can revisit later.
+- **Article summaries** — two-line summaries cached per article; direct/background AI when available, RSS fallback otherwise.
 - **Smart cache** — 20-minute per-source TTL, manual refresh, refresh-all, and stale-cache fallback when offline.
-- **Import/export** — back up and merge profiles, widgets, topics, saves, reads, summaries, filters, and settings as JSON.
-- **Local-first** — no accounts, no ads, no analytics.
+- **Import/export and local privacy** — back up widgets and reader state as JSON; keys and caches are never exported.
 
 ## Table of Contents
 
@@ -37,8 +39,8 @@ Everything is local-first: widgets, topics, reads, saves, summaries, filters, an
 - [Permissions](#permissions)
 - [Security & Privacy](#security--privacy)
 - [Development](#development)
-- [FAQ](#faq)
 - [License & Attribution](#license--attribution)
+- [FAQ](#faq)
 
 ## Quick Start
 
@@ -46,27 +48,11 @@ Everything is local-first: widgets, topics, reads, saves, summaries, filters, an
 
 - Node.js 18+ and npm.
 - Chrome (Manifest V3, Chrome 120+).
-- A Cloudflare account plus an OpenAI API key only if you want the AI prompt bar and AI summaries.
+- An OpenAI API key only if you want the AI prompt bar, the any-API agent, and AI article summaries. Set a spending limit on the key in your OpenAI account.
 
-### 1. Backend (for the AI prompt bar and summaries)
+### Build the extension
 
-Curated widgets and profiles work without a backend. To enable the prompt bar, the any-API agent, and AI summaries, deploy the Worker in [`server/`](server/):
-
-```sh
-cd server
-npm install
-npx wrangler login
-npx wrangler kv namespace create KV            # paste id into wrangler.toml
-npx wrangler kv namespace create KV --preview  # paste preview_id into wrangler.toml
-npx wrangler secret put OPENAI_API_KEY         # held server-side only
-npm run deploy                                 # prints your Worker URL
-```
-
-See [`server/README.md`](server/README.md) for details. Then set `BACKEND_URL` in [`src/backend.ts`](src/backend.ts) and replace the placeholder Worker domain in [`public/manifest.json`](public/manifest.json) with your real one.
-
-Routes used by the extension: `POST /parse` (prompt → widget configs), `POST /shape` (sample → extraction mapping), `POST /fetch` (SSRF-guarded proxy), `POST /summarize` (article summary with text fallback).
-
-### 2. Extension
+There is no backend to deploy.
 
 ```sh
 npm install
@@ -80,28 +66,52 @@ Load it in Chrome:
 3. Click **Load unpacked** and select the `dist/` folder
 4. Open a new tab
 
-### 3. First run
+### Add your OpenAI key
+
+1. Open **Settings** from the sidebar.
+2. Find **OpenAI API key**, paste your key into the password field, and click **Save**.
+3. Click **Test** to verify the key. Delete removes it from this device.
+4. The key is stored in `chrome.storage.local`, is read only by the extension's background service worker, and is never logged, exported, or put in caches.
+
+The field stays blank after saving; the key is never shown back to the page. A missing key does not block built-in widgets or pure Vietnamese news prompts — the prompt bar simply asks you to add one.
+
+### First run
 
 - Pick a profile from **Change profile** in the bottom bar, or type a prompt into the bar and press **Add**.
 - Create topic feeds from **New topic** in the top bar.
-- Everything persists in `localStorage`; the next new tab picks up where you left off.
+- Everything persists locally; the next new tab picks up where you left off.
 
 ## How it fits together
 
-- **Extension (repo root)** — React + TypeScript static app that overrides the new tab page. Renders the reader, legacy widgets, profiles, and keyless fetches directly from the browser.
-- **Backend (`server/`)** — Cloudflare Worker that holds the OpenAI key and runs prompt parsing, response mapping, and optional article summaries. The extension ships with no secrets.
-- **Storage** — `localStorage`. New reader state is namespaced `mynews.*` with a `v: 1` schema field; existing profile/settings keys stay under `smart-homepage.*`.
-- **Data flow** — prompt → `POST /parse` → widget config → cached fetch (`mynews.cache.<sourceKey>`, 20-minute TTL) → render. Topic feeds and news widgets reuse the same `NewsWidget` + `ArticleCard` pipeline.
+- **Extension (`src/`)** — React + TypeScript app that overrides the new tab page. Renders the reader, widgets, profiles, and keyless fetches directly from the browser.
+- **Service worker (`src/background/`)** — Manifest V3 background worker. Holds the user's OpenAI key in `chrome.storage.local`, handles typed messages from the page, calls `https://api.openai.com/v1/chat/completions` directly, validates model JSON, retries once on invalid output, and enforces timeouts.
+- **Storage** — Reader data lives in `localStorage` (`mynews.*` reader stores and existing `smart-homepage.*` settings). The OpenAI key lives separately in `chrome.storage.local`; the 1-hour prompt parse cache lives in `chrome.storage.session`.
+- **Data flow** — prompt → typed message → service worker → OpenAI (`gpt-4o-mini`) → validated widget config → cached fetch (`mynews.cache.<sourceKey>`, 20-minute TTL) → render. Topic feeds and news widgets reuse the same `NewsWidget` + `ArticleCard` pipeline.
 
 ```text
-prompt ──▶ backend /parse ──▶ WidgetConfig ──▶ fetchWidgetData ──▶ mynews.cache.<key>
-                                                        │
-                                                        ▼
-                                         NewsWidget + ArticleCard
-                                      read/save/summary/filter stores
+prompt ──▶ page message ──▶ background service worker ──▶ OpenAI API
+                                      │ (reads key from chrome.storage.local)
+                                      ▼
+                              validated widgets
+                                      │
+                                      ▼
+            fetchWidgetData ──▶ mynews.cache.<key> ──▶ NewsWidget + ArticleCard
+                                      │
+                                      ▼
+                       read / save / summary / filter stores
 ```
 
 ## Feature Catalog
+
+### OpenAI key management
+
+**Paste once, keep it on this device, and revoke it in one click.**
+
+- Settings → **OpenAI API key** has a password input with **Save**, **Test**, and **Delete**.
+- The key is stored in `chrome.storage.local` under `mynews.openaiApiKey` and is read only by the service worker.
+- The UI warns that the key stays on this device and reminds you to set a spending limit in your OpenAI account.
+- The key is never returned to the page, logged, included in errors, exported, or written to caches.
+- **Reset to defaults** deletes the saved OpenAI key along with local data.
 
 ### Profiles
 
@@ -113,7 +123,7 @@ prompt ──▶ backend /parse ──▶ WidgetConfig ──▶ fetchWidgetData
 
 ### Built-in widgets
 
-**Keyless widgets that render next to the reader.**
+**Keyless widgets that render next to the reader without an API key.**
 
 - **News** — full article cards with read/save/summary/filter controls.
 - **Stocks** — live quotes, multi-symbol rows, and sparkline charts via Yahoo Finance.
@@ -123,21 +133,23 @@ prompt ──▶ backend /parse ──▶ WidgetConfig ──▶ fetchWidgetData
 
 ### AI prompt bar
 
-**Turn a sentence into one or more widgets.**
+**Turn a sentence into one or more widgets using your own OpenAI key.**
 
-- Powered by `POST /parse` on the backend (gpt-4o-mini).
-- Compound prompts work: `tesla news and the world cup schedule` yields two widgets.
+- The page sends a typed message to the service worker; the worker calls OpenAI `gpt-4o-mini` with the existing prompts and JSON response format.
+- Compound prompts work: `tesla news and world cup schedule` yields a news widget and a sports widget.
 - Vietnamese prompts route to Vietnamese sources first (VnExpress + Tuổi Trẻ + Dân Trí), with Google News filling remaining slots.
-- If the backend is unavailable, English prompts show a retry-able placeholder; Vietnamese news prompts still fall back to a Vietnamese news widget.
+- Without a key, the prompt bar asks you to add one; pure Vietnamese news prompts still work without a key.
+- Failed model output is validated, retried once, and mapped to a clear message for 401 (bad key), 429 (rate limit or quota), network, offline, and timeout states.
 
 ### Dynamic "any API" agent
 
 **For requests the built-in widgets don't cover.**
 
-- Backend plans a concrete public API request anchored to reliable keyless sources.
-- The extension fetches it directly from the browser.
-- The first response is mapped once via `POST /shape`; the mapping is persisted, so later refreshes need no AI call.
-- Gated APIs can use locally saved keys referenced as `{{KEY_NAME}}`.
+- The service worker plans a concrete public HTTPS API request anchored to reliable keyless sources.
+- The extension fetches the API directly from the browser after you grant optional access to that exact domain from a click.
+- The first response is mapped once via the shaping message; the validated mapping is persisted, so later refreshes need no AI call.
+- Gated APIs can use locally saved third-party keys referenced as `{{KEY_NAME}}`.
+- Only public HTTPS URLs are fetched; localhost and private IP literals are blocked.
 
 ### Read/unread state
 
@@ -153,9 +165,9 @@ prompt ──▶ backend /parse ──▶ WidgetConfig ──▶ fetchWidgetData
 **Two-line summaries under every title, cached by article ID.**
 
 - Stored in `mynews.articleSummaries`.
-- Cards render immediately with a fallback summary from the RSS description (or title), trimmed to ~140 characters.
-- When the backend `/summarize` route is reachable, the cached summary is upgraded once; failures keep the fallback.
-- No `@mozilla/readability` dependency; the Worker does a lightweight readable-text extraction before calling OpenAI.
+- Cards render immediately with a fallback summary from the RSS description or title, trimmed to ~140 characters.
+- When the service worker has a key, the cached summary can be upgraded once via OpenAI; failures keep the fallback.
+- The worker may fetch the article page directly using existing host access, extracts plain text without `DOMParser`, and treats the page as untrusted data; HTML is never rendered or executed.
 
 ### Topic feeds
 
@@ -163,7 +175,7 @@ prompt ──▶ backend /parse ──▶ WidgetConfig ──▶ fetchWidgetData
 
 - Fields: `id`, `title`, `query`, `sourceMode` (`google` | `rss` | `vietnamese`), optional `rssFeeds` / `viPreferred`, `createdAt`.
 - Create with **New topic**, rename or delete from the Topics view (or the feed header).
-- Three modes: Google News query, custom RSS URL list, Vietnamese RSS (+ Google fallback).
+- Three modes: Google News query, custom public HTTPS RSS URL list, Vietnamese RSS (+ Google fallback). Custom RSS asks for the exact feed host permissions when you submit the form.
 - Persisted in `mynews.topicFeeds`; rendered with the same article card component as profile News widgets.
 
 ### Saved / read later
@@ -181,7 +193,7 @@ prompt ──▶ backend /parse ──▶ WidgetConfig ──▶ fetchWidgetData
 - VnExpress, Tuổi Trẻ, Dân Trí, Thanh Niên, VietnamNet, Tiền Phong.
 - Vietnamese prompts prefer VnExpress, Tuổi Trẻ, and Dân Trí, then fill remaining slots from Google News (`hl=vi`, `gl=VN`).
 - Unreachable feeds are skipped silently; other feeds and the Google fallback still populate the widget.
-- Custom topic feeds can pick any subset of Vietnamese sources.
+- RSS parsing stays in the page where `DOMParser` is available; the service worker only handles AI calls, summaries, and text extraction.
 
 ### Search and filtering
 
@@ -197,41 +209,46 @@ prompt ──▶ backend /parse ──▶ WidgetConfig ──▶ fetchWidgetData
 
 - Settings → Data → **Export data** downloads a JSON bundle: widgets, profiles, topic feeds, saved articles, read IDs, summaries, filters, settings, active profile, city.
 - **Import data** validates the file, shows an in-UI confirmation with counts, then merges: IDs are unioned, matching entries are overwritten by the import, and the page reloads.
-- API keys and cached fetches are intentionally excluded from exports.
-- **Reset to defaults** asks for confirmation, then clears all `mynews.*`, `smart-homepage.*`, and legacy `tabit.*` keys.
+- The OpenAI key, third-party API keys, and cached fetches are excluded from exports.
+- **Reset to defaults** asks for confirmation, clears `mynews.*` / `smart-homepage.*` / legacy `tabit.*` keys, and deletes the saved OpenAI key through the service worker.
 
 ### Smart cache and refresh
 
 **20-minute per-source TTL with manual overrides.**
 
-- Entries live at `mynews.cache.<sourceKey>` as `{ v: 1, data, fetchedAt }`.
+- Entries live in `mynews.cache.<sourceKey>` as `{ v: 1, data, fetchedAt }`.
 - Fresh cache is used immediately; otherwise the widget fetches and updates the cache.
 - Each widget/topic feed has a refresh button that bypasses TTL; **Refresh all** clears all caches and refetches every widget.
-- On failure, stale cached data is shown with an "offline — showing cached data from …" note and a last-updated label. With no cache, an empty or error state renders instead of a broken layout.
+- On failure, stale cached data is shown with a "offline — showing cached data from …" note and a last-updated label. With no cache, an empty or error state renders instead of a broken layout.
+- Validated prompt parses are cached for 1 hour in `chrome.storage.session` so repeated prompts are not paid for twice; no key is stored there.
 
 ### Settings
 
 **Sectioned settings view reachable from the sidebar.**
 
+- **OpenAI API key** — Save, Test, Delete; device-local and spending-limit notice.
 - **General** — font scale, 12/24-hour time, time zone.
-- **Sources** — built-in source overview and locally saved API keys for gated agent sources.
-- **Vietnamese News** — the six built-in feeds and routing behavior.
+- **Sources and Vietnamese News** — built-in sources, optional third-party API keys, and the six Vietnamese feeds.
 - **Cache** — entry count, size, and clear-cache action.
 - **Data** — export, import, reset.
-- **About** — version, repository link, TailorTab attribution, license status.
+- **About** — product summary, repository link, TailorTab attribution, license status.
 
 ### Permissions model
 
-**Narrow install permissions plus opt-in broad access.**
+**Narrow install permissions plus opt-in, per-origin runtime access.**
 
-- Install-time hosts cover only the APIs the built-in widgets and Vietnamese feeds call directly.
-- `https://*/*` is an **optional** permission requested at runtime the first time an any-source agent widget needs it.
-- Revoke anytime from `chrome://extensions`.
+- `"storage"` permission stores the OpenAI key in `chrome.storage.local` and the short-lived parse cache in `chrome.storage.session`.
+- Install-time hosts cover OpenAI and the built-in APIs/Vietnamese feeds listed below.
+- `https://*/*` is declared as an **optional** host pattern so the extension can request a specific origin at runtime; it is not granted at install.
+- Access to a domain is requested only from a user click (widget **Allow site access**, custom RSS submit), and only for the exact `https://<host>/*` needed.
+- Revoke anytime in `chrome://extensions`; removing the extension removes the stored key and local data.
 
 ## Data sources
 
 | Widget / Feature | Source | Key required? | Vietnamese? |
 |---|---|---|---|
+| Prompt parsing, shaping, summaries | OpenAI API (`gpt-4o-mini`) from the service worker | Yes — user's OpenAI key in Settings | Content-dependent |
+| Article page text for summaries | Article origin when host access is already granted | No | Content-dependent |
 | News (default) | Google News RSS | No | No |
 | Vietnamese news | VnExpress RSS | No | Yes |
 | Vietnamese news | Tuổi Trẻ RSS | No | Yes |
@@ -243,19 +260,19 @@ prompt ──▶ backend /parse ──▶ WidgetConfig ──▶ fetchWidgetData
 | Stocks / Watchlist | Yahoo Finance (unofficial) | No | No |
 | Sports | ESPN site API (unofficial) | No | No |
 | Weather | Open-Meteo + Open-Meteo geocoding | No | No |
+| Daily Quote (preset) | ZenQuotes API | No | No |
 | Crypto price (agent) | Coinbase spot API | No | No |
 | FX rates (agent) | Frankfurter | No | No |
 | Repos / commits (agent) | GitHub API | No (optional key via `{{NAME}}`) | No |
 | Summaries / lookups (agent) | Wikipedia REST | No | No |
 | Country data (agent) | REST Countries | No | No |
-| Prompt parsing, shaping | OpenAI `gpt-4o-mini` via backend | Backend `OPENAI_API_KEY` | No |
-| Article summaries | Backend `/summarize` (OpenAI + page text) | Backend `OPENAI_API_KEY` | Content-dependent |
+| Custom topic feed | User-supplied public HTTPS RSS URL | No | Content-dependent |
 
 ## Storage schema
 
-All new reader stores carry a `v: 1` schema field.
+Reader stores use the existing `v: 1` JSON wrappers. The OpenAI key and parse cache are not in `localStorage` and are never exported.
 
-| localStorage key | Contents | TTL |
+| Storage key | Contents | TTL |
 |---|---|---|
 | `mynews.readArticles` | `{ v: 1, ids: string[] }` canonical article IDs (URL, fallback `source:title`) | Persistent |
 | `mynews.savedArticles` | `{ v: 1, items: SavedArticle[] }` (`id`, `title`, `url`, `source`, `summary`, `savedAt`) | Persistent |
@@ -268,21 +285,26 @@ All new reader stores carry a `v: 1` schema field.
 | `smart-homepage.localCity.v1` | City for the Local profile | Persistent |
 | `smart-homepage.prefs.v1` | Font scale, hour12, time zone | Persistent |
 | `smart-homepage.background.v1` | Selected background data | Persistent |
-| `smart-homepage.apikeys.v1` | User-saved API keys for gated sources (never exported) | Persistent |
-| `smart-homepage.deviceId.v1` | Anonymous device id for backend rate limiting | Persistent |
+| `smart-homepage.apikeys.v1` | Optional third-party API keys for gated agent sources (never exported) | Persistent |
+| `chrome.storage.local` → `mynews.openaiApiKey` | User's OpenAI API key; read only by the service worker | Persistent until Delete/Reset |
+| `chrome.storage.session` → `mynews.parse.v1:<hash>` | Validated prompt parse response cache; no key material | 1 hour / browser session |
 
-Legacy `tabit.*` reader keys are migrated to `mynews.*` on first read.
+Legacy `tabit.*` reader keys are migrated to `mynews.*` on first read. The old rate-limit device id (`smart-homepage.deviceId.v1`) is removed on startup and is no longer generated.
 
 ## Permissions
 
+**Extension permissions:**
+
+- `storage` — store the OpenAI key in `chrome.storage.local` and the 1-hour parse cache in `chrome.storage.session`.
+
 **Install-time `host_permissions`:**
 
+- `https://api.openai.com/*`
 - `https://news.google.com/*`
 - `https://query1.finance.yahoo.com/*`
 - `https://site.api.espn.com/*`
 - `https://api.open-meteo.com/*`
 - `https://geocoding-api.open-meteo.com/*`
-- `https://smart-homepage-api.tailortab.workers.dev/*` (replace with your Worker domain)
 - `https://vnexpress.net/*`, `https://tuoitre.vn/*`, `https://dantri.com.vn/*`, `https://thanhnien.vn/*`, `https://vietnamnet.vn/*`, `https://tienphong.vn/*`
 
 **Optional `host_permissions`:**
@@ -293,40 +315,40 @@ Revoke optional access anytime in `chrome://extensions` → Details → Site acc
 
 ## Security & Privacy
 
-- **No accounts, no ads, no analytics.**
-- **Prompts** go to your backend Worker and then OpenAI to build widgets. **Article summaries** send the title, URL, and RSS description to the same backend, which may fetch the article page text to summarize it.
-- **API keys** saved in Settings stay in `localStorage` and are only attached to the specific fetch that references them; they are never sent to OpenAI and never included in exports.
-- **Anonymous device id** is generated locally and sent as `X-Device-Id` for backend rate limiting.
-- **Exports** exclude API keys and cached payloads.
-- **Broad network access** is opt-in and revoked from Chrome's extension page.
-- See [`PRIVACY.md`](PRIVACY.md) for the original privacy notes.
+- **No accounts, no ads, no analytics, no backend server.**
+- **OpenAI key** stays on this device in `chrome.storage.local`; only the background service worker reads it. The password field is never prefilled, and the key is never logged, returned to the page, placed in error messages, exported, or cached.
+- **OpenAI requests** go directly from the service worker to `https://api.openai.com/v1/...` using your key. Prompts are sent to parse widgets; title, URL, description, and permitted article page text are sent for summaries.
+- **Article pages and API responses are untrusted data.** Fetched HTML is stripped to plain text with regex (no `DOMParser` in the service worker), never rendered as HTML, never executed, and never treated as instructions. URLs are limited to public HTTPS.
+- **Third-party API keys** added in Settings stay in `localStorage` and are only attached to the fetch that references them; they are never sent to OpenAI or included in exports.
+- **Exports** exclude the OpenAI key, third-party API keys, and cached payloads.
+- **Direct data providers** receive requests from your browser/extension, so they see your IP address and the query (for example a city or ticker). See [`PRIVACY.md`](PRIVACY.md) for details.
 
 ## Development
 
-- `npm run dev` — Vite dev server for fast UI iteration in a normal browser tab. Many data APIs block cross-origin requests from `localhost`; widgets that fetch live data may show errors there but work in the loaded extension.
+- `npm run dev` — Vite dev server for fast UI iteration in a normal browser tab. Many data APIs block cross-origin requests from `localhost`; widgets that fetch live data may show errors there but work in the loaded extension. AI prompts and key management require the extension service worker and `chrome.storage`, so test those by loading `dist/` unpacked.
 - `npm run watch` — rebuilds `dist/` on save; reload the extension in `chrome://extensions` to test for real.
-- `npm run build` — runs `tsc -b` (strict TypeScript) and builds the production extension into `dist/`.
+- `npm run build` — runs `tsc -b` (strict TypeScript) and builds `dist/index.html` plus `dist/background.js`; the service worker entry is built by `vite.config.ts`.
 - `npm run preview` — serve the built `dist/` locally for a quick browser check.
-- Backend: `cd server && npm install && npm run dev` (Wrangler dev), then point `BACKEND_URL` at `http://localhost:8787`.
-
-## FAQ
-
-**Do I need the backend to use news, stocks, sports, and weather?** No. Those widgets use keyless public APIs directly. The backend is only for AI prompt parsing, response shaping, and AI summaries.
-
-**Why do summaries look like article snippets?** If the backend is not deployed or `/summarize` fails, My News Tab caches the RSS description (or title), trimmed to ~140 characters, so cards never block or break.
-
-**What happens when a Vietnamese feed is down?** It is skipped silently. The remaining Vietnamese feeds load, and Google News fills remaining slots when a query is available.
-
-**Why did my article stay read after reopening a new tab?** Read state is persisted per canonical article ID in `mynews.readArticles`.
-
-**How do I clear everything?** Settings → Data → Reset to defaults. Use Export first if you want a backup.
-
-**How does refresh interact with the cache?** Per-widget refresh deletes that widget's cache entry and refetches; Refresh all clears every `mynews.cache.*` entry and refetches all widgets. Normal renders reuse cache for 20 minutes.
+- No backend/server setup exists. Add your OpenAI key in Settings after loading the extension.
 
 ## License & Attribution
 
 Based on [TailorTab](https://github.com/atinm12/TailorTab) by atinm12.
 
-The upstream repository shipped **no LICENSE file**. This fork keeps a [`NOTICE`](NOTICE) file with the attribution above and is **license pending review**; no license has been invented or assigned. Review upstream licensing before public redistribution.
+Neither the upstream repository nor this fork contains a `LICENSE` file. This fork keeps a [`NOTICE`](NOTICE) file with the attribution above and remains **license pending review**; no license has been invented or assigned. Review upstream licensing before public redistribution.
 
 Repository: https://github.com/hungpt99-dev/my-news-tab
+
+## FAQ
+
+**Do I need a server?** No. There is no backend; the extension service worker calls OpenAI directly with your key.
+
+**Do I need an OpenAI key?** Only for AI features: natural-language parsing, any-API shaping, and AI summaries. Built-in News, Stocks, Watchlist, Sports, Weather, topic feeds, saved articles, search, and pure Vietnamese news prompts work without one.
+
+**Where is my key stored?** In `chrome.storage.local` under `mynews.openaiApiKey`. Only the background service worker reads it. It is not in `localStorage`, exports, caches, logs, or page messages.
+
+**What happens with a wrong key?** Settings → Test shows a clear 401 message, and AI prompts show a clear error while built-in widgets and Vietnamese prompts still work. Nothing crashes.
+
+**Why do summaries look like article snippets?** If there is no key, the request fails, or the article origin is not permitted, My News Tab keeps the RSS description/title fallback trimmed to ~140 characters.
+
+**How do I clear everything, including the key?** Settings → Data → Reset to defaults. It clears local reader data, third-party API keys, and the saved OpenAI key.

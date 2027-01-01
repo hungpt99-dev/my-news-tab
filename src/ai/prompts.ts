@@ -1,8 +1,8 @@
-/** Prompt text and model settings moved verbatim from the retired Worker. */
+/** Prompt text and model settings used by the background AI service worker. */
 
 export const MODEL = "gpt-4o-mini";
 
-/** System prompt for POST /parse. */
+/** System prompt for prompt-to-widget parsing. */
 export function parseSystemPrompt(keyNames: string[]): string {
   const keysLine =
     keyNames.length > 0
@@ -50,7 +50,7 @@ Examples (each widget object goes inside {"widgets":[ ... ]}):
 "play me a song" -> {"widgets":[{"type":"unsupported","title":"Play Me a Song","params":{"originalPrompt":"play me a song"}}]}`;
 }
 
-/** System prompt for POST /shape. */
+/** System prompt for API sample-to-widget mapping. */
 export const SHAPE_SYSTEM_PROMPT = `You are given a user's dashboard request and a JSON sample returned by an API. Produce a mapping that extracts the most relevant data for a compact widget. Respond ONLY with JSON:
 { "rows": [ { "label": string, "path": string } ], "list": { "path": string, "titlePath": string, "subtitlePath"?: string, "urlPath"?: string } | null }
 - "path" values are dot/bracket paths INTO the sample, e.g. "bitcoin.usd", "current.temperature_2m", "items[0].full_name", "[0].name".
@@ -58,7 +58,7 @@ export const SHAPE_SYSTEM_PROMPT = `You are given a user's dashboard request and
 - Use "rows" for scalar facts; use "list" only when the response has an array worth listing; otherwise list=null.
 - Prefer 2-5 rows with human-readable labels. Never invent paths absent from the sample. Include a date/timestamp field when relevant.`;
 
-/** System prompt for POST /summarize. */
+/** System prompt for article summaries. */
 export const SUMMARY_SYSTEM_PROMPT = `You summarize a news article for a compact reader card. Respond ONLY with JSON of the form:
 { "summary": string }
 Write 1-2 plain sentences (max ~45 words), factual and neutral, no bullets, no markdown, no quotes. Use only information present in the supplied title/content.`;

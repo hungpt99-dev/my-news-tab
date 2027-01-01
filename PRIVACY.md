@@ -1,75 +1,83 @@
-# TailorTab — Privacy Policy
+# My News Tab — Privacy Policy
 
-_Last updated: October 18, 2026_
+_Last updated: January 1, 2027_
 
-TailorTab ("the Extension") is a Chrome extension that replaces your new tab
-page with a personal dashboard. This policy explains what data the Extension
-handles and where it goes. **We do not have user accounts, we do not show ads, and
-we do not sell or share your data for advertising.**
+My News Tab is a Chrome extension that replaces your new tab page with a personal
+dashboard and news reader. This policy explains what data the Extension handles and
+where it goes. **We do not have user accounts, we do not show ads, we do not use
+analytics, and we do not operate a backend server.** This fork is based on TailorTab
+by atinm12; see [`NOTICE`](NOTICE).
 
 ## What stays on your device
 
-The following is stored only in your browser's `localStorage` and never leaves your
-device except as described below:
+The following is stored in your browser and never leaves your device except as
+described below:
 
 - **Your widgets, profiles, and settings** (which widgets you've added, the active
   profile, font size, time format/zone, chosen background).
-- **Any API keys you choose to add** in Settings for gated data sources. These are
-  stored locally on your device. When a widget that needs one makes a request, the key
-  is inserted into that request and sent **directly from your browser to the
-  third-party API the key belongs to** — it is never sent to, or seen by, our backend,
-  and we do not log or retain it.
-- **A random device identifier** (a UUID we generate). It is not linked to your
-  identity, email, or any account. It is used solely to apply usage rate limits.
+- **Reader data** — read articles, saved articles, topic feeds, summaries, filters,
+  and cached widget payloads in `localStorage`.
+- **Your OpenAI API key** — stored in `chrome.storage.local` under
+  `mynews.openaiApiKey`. Only the Extension's background service worker reads it to
+  call OpenAI. It is never logged, shown back to the page, exported with your data,
+  or written to caches.
+- **Optional third-party API keys** you add in Settings for gated data sources —
+  stored locally in `localStorage`. They are attached only to the specific direct
+  request that references them and are never sent to OpenAI or included in exports.
+- **A short-lived prompt parse cache** in `chrome.storage.session` for up to one hour
+  so repeated prompts do not need to be paid for twice. It contains model output,
+  not your API key, and is cleared when the key is saved or deleted.
 
-## What is sent to our backend
+The previous anonymous device identifier used for server rate limiting is no longer
+generated and is removed from local storage on startup.
 
-When you type a prompt into the prompt bar (e.g. "show me Steelers news"), the
-Extension contacts our backend service (hosted on Cloudflare Workers) to:
+## Data sent to OpenAI
 
-1. **Interpret your prompt** — your prompt text and your device identifier are sent
-   to our backend, which forwards the prompt to **OpenAI** (the gpt-4o-mini model) to
-   convert it into a widget configuration.
-2. **Shape data for agent widgets** — for widgets that pull from a public API, a small
-   **sample of the API response** may be sent to our backend (and on to OpenAI) so it
-   can be formatted for display. The underlying data request itself is made directly
-   from your browser, not by our backend.
+There is **no backend server**. When you use AI features, the Extension's background
+service worker sends requests **directly to OpenAI** (`https://api.openai.com`) using
+your own API key:
 
-As with any internet request, our backend receives your device's **IP address**.
+1. **Prompt parsing** — your prompt text and the names (not values) of any saved
+   third-party API keys are sent to OpenAI to turn your request into widget settings.
+2. **Widget shaping** — for widgets that pull from a public API, a small sample of
+   the API response is sent to OpenAI so it can choose how to format the data. The
+   underlying data request is made directly from your browser.
+3. **Article summaries** — the article title, URL, RSS description, and, when the
+   article's host is already permitted, plain text extracted from the article page
+   are sent to OpenAI. Fetched pages are treated as untrusted data and stripped to
+   plain text; their HTML is never rendered or executed.
 
-Our backend temporarily stores:
-- **Cached prompt interpretations** (~1 hour) keyed by the prompt text, to reduce cost
-  and latency. These are not associated with your device identifier.
-- **Rate-limit counters** (~24 hours) keyed by your device identifier.
+OpenAI processes these requests under its API terms and privacy policy. By default,
+OpenAI API inputs are not used to train its models. You pay OpenAI directly for your
+usage and should set a spending limit on your API key. Please avoid typing personal
+or sensitive information into the prompt bar.
 
-We do not maintain long-term logs that tie prompts to a device, and we do not sell
-this data or use it for advertising.
+## Direct requests to data providers
 
-## Third parties that receive data
-
-- **OpenAI** — receives your prompt text (and, for dynamic widgets, a sample of an
-  API response) to generate the widget. OpenAI processes this under its API terms; by
-  default, API inputs are not used to train its models. Please avoid typing personal
-  or sensitive information into the prompt bar.
-- **Data providers** — to display widgets, the Extension requests data **directly from
-  your browser**, so each provider receives your **IP address** and the query (for
-  example, a city name for weather). This includes the built-in sources — ESPN (sports),
-  Yahoo Finance (stocks), Google News (news), and Open-Meteo (weather) — and any public
-  API the agent sources at your request (for example, Coinbase, Frankfurter, GitHub, or
-  Wikipedia). Each provider has its own privacy practices, which we do not control.
+To display widgets, the Extension requests data **directly from your browser or
+service worker**, so each provider receives your IP address and the relevant query.
+This includes the built-in sources — Google News (news), VnExpress, Tuổi Trẻ, Dân Trí,
+Thanh Niên, VietnamNet, Tiền Phong, Yahoo Finance (stocks), ESPN (sports), Open-Meteo
+and Open-Meteo geocoding (weather), ZenQuotes (daily quote) — and any public API or
+RSS feed you configure. Article page text for summaries is fetched only when the
+article origin is already permitted. Each provider has its own privacy practices,
+which we do not control.
 
 ## What we do NOT collect
 
-- No names, emails, or account credentials (there are no accounts).
+- No names, emails, or account credentials for this Extension (there are no accounts).
 - No browsing history, no tracking across sites, no advertising identifiers.
 - No analytics SDKs.
+- No server-side prompt logs, rate-limit counters, or device identifiers.
 
 ## Data retention & deletion
 
-- On-device data: clearing the Extension's data or removing the Extension deletes your
-  widgets, settings, keys, and device identifier from your browser.
-- Backend data: caches and rate-limit counters expire automatically (within ~1 hour
-  and ~24 hours respectively).
+- **On-device data:** Settings → Data → Reset to defaults clears local reader data,
+  third-party API keys, and the saved OpenAI key. Removing the Extension also deletes
+  its `localStorage`, `chrome.storage.local`, and `chrome.storage.session` data.
+- **OpenAI data:** requests are processed under OpenAI's policies. The Extension does
+  not keep copies of model responses beyond the local reader summary/mapping caches
+  and the 1-hour session parse cache described above.
 
 ## Children
 
@@ -83,4 +91,4 @@ date above.
 
 ## Contact
 
-Questions: atinmathur12@gmail.com
+Questions: open an issue at https://github.com/hungpt99-dev/my-news-tab/issues.

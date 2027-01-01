@@ -92,6 +92,12 @@ export default function App() {
   const widgets = profileWidgets[activeProfile] ?? [];
 
   useEffect(() => {
+    // The old server-side rate-limit device id is no longer used.
+    try {
+      localStorage.removeItem("smart-homepage.deviceId.v1");
+    } catch {
+      /* ignore */
+    }
     let alive = true;
     void aiClient.keyStatus().then((result) => {
       if (!alive || !result.ok) return;

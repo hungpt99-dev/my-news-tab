@@ -1,9 +1,6 @@
-// NOTE: API keys no longer live in the client.
+// My News Tab is BYOK (bring your own key) and has no backend server.
 //
-// The OpenAI key is held by the backend (see /server). All other data sources
-// are keyless (ESPN, Yahoo Finance, Google News, Open-Meteo). Users can still
-// add their own keys for gated agent sources at runtime via the in-app ⚙
-// settings — those are stored locally and passed through the backend per-request.
-//
-// To point the extension at your backend, set BACKEND_URL in src/backend.ts.
+// The user's OpenAI key is saved in Settings and kept in chrome.storage.local.
+// Only the background service worker reads it to call OpenAI directly.
+// Built-in news, stocks, sports and weather widgets remain keyless.
 export {};

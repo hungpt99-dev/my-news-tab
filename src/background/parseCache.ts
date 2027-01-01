@@ -1,4 +1,4 @@
-/** 1-hour session cache for validated /parse results (mirrors the retired Worker KV cache). */
+/** 1-hour session cache for validated prompt parse results. */
 
 const PREFIX = "mynews.parse.v1:";
 const TTL_MS = 60 * 60 * 1000;

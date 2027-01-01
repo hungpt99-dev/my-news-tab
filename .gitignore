@@ -11,5 +11,5 @@ src/config.ts
 .dev.vars
 .env
 
-# Cloudflare Wrangler local state
-.wrangler/
+# Local build / environment files
+
