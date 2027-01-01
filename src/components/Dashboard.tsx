@@ -15,6 +15,7 @@ interface Props {
   onMappingResolved: (id: string, mapping: GenericMapping) => void;
   onUpdateParams: (id: string, patch: Record<string, unknown>) => void;
   onOpenSettings: (prefillName?: string) => void;
+  onNewTopic: () => void;
   onChangeProfile: () => void;
   refreshToken?: number;
   onReorder?: (fromId: string, toId: string) => void;
@@ -31,6 +32,7 @@ export function Dashboard({
   onMappingResolved,
   onUpdateParams,
   onOpenSettings,
+  onNewTopic,
   onChangeProfile,
   refreshToken = 0,
   onReorder,
@@ -40,7 +42,10 @@ export function Dashboard({
       <Clock hour12={clockPrefs.hour12} timeZone={clockPrefs.timeZone} />
       <PromptBar parsing={parsing} onPrompt={onPrompt} />
       {widgets.length === 0 ? (
-        <div className="empty-state">
+        <div className="empty-state card-empty">
+          <div className="empty-icon" aria-hidden>
+            ✨
+          </div>
           <p>
             <strong>{profileName}</strong> has no widgets yet.
           </p>
@@ -52,6 +57,9 @@ export function Dashboard({
             </button>{" "}
             to start with a preset set.
           </p>
+          <button className="btn-primary" onClick={onNewTopic}>
+            Add a topic
+          </button>
         </div>
       ) : (
         <WidgetGrid
@@ -61,6 +69,7 @@ export function Dashboard({
           onMappingResolved={onMappingResolved}
           onUpdateParams={onUpdateParams}
           onOpenSettings={onOpenSettings}
+          onNewTopic={onNewTopic}
           refreshToken={refreshToken}
           onReorder={onReorder}
         />

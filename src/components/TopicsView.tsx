@@ -45,6 +45,7 @@ export function TopicsView({ apiKeys, onNewTopic, onEdit, onDelete, refreshToken
               apiKeys={apiKeys}
               onEdit={onEdit}
               onDelete={onDelete}
+              onNewTopic={onNewTopic}
               refreshToken={refreshToken}
             />
           ))}

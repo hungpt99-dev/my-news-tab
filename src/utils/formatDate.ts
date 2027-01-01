@@ -44,6 +44,21 @@ export function formatIfDate(value: string): string {
   return formatRelativeDate(value) ?? value;
 }
 
+/** Short relative timestamp for article cards: "5m ago", "2h ago", "3 days ago". */
+export function formatRelativeTime(input: string | number): string | null {
+  const date = typeof input === "number" ? new Date(input) : parseDate(input);
+  if (!date || Number.isNaN(date.getTime())) return null;
+  const diff = Math.max(0, Date.now() - date.getTime());
+  const mins = Math.floor(diff / 60_000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return days === 1 ? "1 day ago" : `${days} days ago`;
+  return formatRelativeDate(date.toISOString());
+}
+
 /** Compact "time since" label for cache timestamps: "just now", "5m ago", "2h ago". */
 export function formatUpdatedAgo(ts: number): string {
   const diff = Math.max(0, Date.now() - ts);

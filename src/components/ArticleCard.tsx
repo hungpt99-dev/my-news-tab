@@ -1,4 +1,4 @@
-import { formatRelativeDate } from "../utils/formatDate";
+import { formatRelativeTime } from "../utils/formatDate";
 import { articleId } from "../utils/articleId";
 import type { NewsArticle } from "../types/widget";
 
@@ -7,15 +7,27 @@ interface Props {
   summary?: string;
   read: boolean;
   saved: boolean;
+  /** Topic label for the row-4 pill; falls back to the article source. */
+  topic?: string;
   onRead: (id: string) => void;
   onSave: (article: NewsArticle) => void;
   onUnsave: (id: string) => void;
 }
 
-export function ArticleCard({ article, summary, read, saved, onRead, onSave, onUnsave }: Props) {
+export function ArticleCard({
+  article,
+  summary,
+  read,
+  saved,
+  topic,
+  onRead,
+  onSave,
+  onUnsave,
+}: Props) {
   const id = articleId(article);
-  const when = article.publishedAt ? formatRelativeDate(article.publishedAt) : null;
+  const when = article.publishedAt ? formatRelativeTime(article.publishedAt) : null;
   const readingTime = summary ? Math.max(1, Math.ceil(summary.split(/\s+/).length / 200)) : null;
+  const topicLabel = (topic || article.source || "news").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 
   function handleClick() {
     onRead(id);
@@ -56,15 +68,19 @@ export function ArticleCard({ article, summary, read, saved, onRead, onSave, onU
         rel="noreferrer"
         className="article-title"
         onClick={handleClick}
+        onAuxClick={(e) => {
+          if (e.button === 1) handleClick();
+        }}
       >
-        {!read && <span className="unread-dot" aria-hidden />}
         {article.title}
       </a>
       {summary && <p className="article-summary">{summary}</p>}
       <div className="article-row4">
-        <span className="article-tag">#{article.source.toLowerCase().replace(/\s+/g, "")}</span>
+        <span className="article-tag">#{topicLabel || "news"}</span>
         {readingTime && <span className="article-readtime">{readingTime} min read</span>}
-        {!read && <span className="article-unread-label">Unread</span>}
+        {!read && (
+          <span className="unread-dot" role="img" aria-label="Unread" title="Unread" />
+        )}
       </div>
     </article>
   );

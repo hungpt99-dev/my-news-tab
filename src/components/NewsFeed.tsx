@@ -13,6 +13,7 @@ interface Props {
   apiKeys: ApiKeys;
   onEdit: (feed: TopicFeed) => void;
   onDelete: (id: string) => void;
+  onNewTopic?: () => void;
   refreshToken?: number;
 }
 
@@ -22,7 +23,14 @@ const MODE_LABEL: Record<TopicFeed["sourceMode"], string> = {
   vietnamese: "Vietnamese",
 };
 
-export function NewsFeed({ feed, apiKeys, onEdit, onDelete, refreshToken = 0 }: Props) {
+export function NewsFeed({
+  feed,
+  apiKeys,
+  onEdit,
+  onDelete,
+  onNewTopic,
+  refreshToken = 0,
+}: Props) {
   const config = useMemo<WidgetConfig>(
     () => ({
       id: feed.id,
@@ -57,10 +65,21 @@ export function NewsFeed({ feed, apiKeys, onEdit, onDelete, refreshToken = 0 }: 
       <>
         {state.stale && (
           <div className="cache-note" role="status">
-            Offline or rate-limited — showing cached data from {formatUpdatedAgo(state.fetchedAt)}.
+            <span>
+              {state.error ? `${state.error}. ` : ""}Showing cached data from{" "}
+              {formatUpdatedAgo(state.fetchedAt)}.
+            </span>
+            <button className="retry-btn" onClick={state.retry}>
+              Retry
+            </button>
           </div>
         )}
-        <NewsWidget data={state.data} widgetId={feed.id} />
+        <NewsWidget
+          data={state.data}
+          widgetId={feed.id}
+          title={feed.title}
+          onAddTopic={onNewTopic}
+        />
       </>
     );
   } else {

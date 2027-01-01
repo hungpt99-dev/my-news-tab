@@ -21,6 +21,7 @@ interface Props {
   onMappingResolved: (id: string, mapping: GenericMapping) => void;
   onUpdateParams: (id: string, patch: Record<string, unknown>) => void;
   onOpenSettings: (prefillName?: string) => void;
+  onNewTopic?: () => void;
   refreshToken?: number;
   dragHandle?: ReactNode;
 }
@@ -52,6 +53,7 @@ export function WidgetCard({
   onMappingResolved,
   onUpdateParams,
   onOpenSettings,
+  onNewTopic,
   refreshToken = 0,
   dragHandle,
 }: Props) {
@@ -101,10 +103,21 @@ export function WidgetCard({
           <>
             {state.stale && (
               <div className="cache-note" role="status">
-                Offline or rate-limited — showing cached data from {formatUpdatedAgo(state.fetchedAt)}.
+                <span>
+                  {state.error ? `${state.error}. ` : ""}Showing cached data from{" "}
+                  {formatUpdatedAgo(state.fetchedAt)}.
+                </span>
+                <button className="retry-btn" onClick={state.retry}>
+                  Retry
+                </button>
               </div>
             )}
-            <NewsWidget data={data} widgetId={config.id} />
+            <NewsWidget
+              data={data}
+              widgetId={config.id}
+              title={config.title}
+              onAddTopic={onNewTopic}
+            />
           </>
         );
         break;
