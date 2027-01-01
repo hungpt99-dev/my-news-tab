@@ -22,8 +22,9 @@ described below:
   call OpenAI. It is never logged, shown back to the page, exported with your data,
   or written to caches.
 - **Optional third-party API keys** you add in Settings for gated data sources —
-  stored locally in `localStorage`. They are attached only to the specific direct
-  request that references them and are never sent to OpenAI or included in exports.
+  stored locally in `localStorage`. Their values are attached only to the specific
+  direct request that references them and are never sent to OpenAI or included in
+  exports. The prompt-parsing request may include only the key names you chose.
 - **A short-lived prompt parse cache** in `chrome.storage.session` for up to one hour
   so repeated prompts do not need to be paid for twice. It contains model output,
   not your API key, and is cleared when the key is saved or deleted.

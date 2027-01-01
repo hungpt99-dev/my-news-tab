@@ -16,7 +16,7 @@ async function hasHostPermission(url: string): Promise<boolean> {
 
 /**
  * Fetch an article page directly from the extension only when its safe https
- * origin is already allowed. The service worker has no DOMParser, so extraction
+ * origin is already allowed. Service workers have no DOM parser, so extraction
  * is regex/text based and returns plain text (never HTML). Fetched content is
  * untrusted data and is only passed to the summarizer as text.
  */

@@ -319,7 +319,7 @@ Revoke optional access anytime in `chrome://extensions` → Details → Site acc
 - **OpenAI key** stays on this device in `chrome.storage.local`; only the background service worker reads it. The password field is never prefilled, and the key is never logged, returned to the page, placed in error messages, exported, or cached.
 - **OpenAI requests** go directly from the service worker to `https://api.openai.com/v1/...` using your key. Prompts are sent to parse widgets; title, URL, description, and permitted article page text are sent for summaries.
 - **Article pages and API responses are untrusted data.** Fetched HTML is stripped to plain text with regex (no `DOMParser` in the service worker), never rendered as HTML, never executed, and never treated as instructions. URLs are limited to public HTTPS.
-- **Third-party API keys** added in Settings stay in `localStorage` and are only attached to the fetch that references them; they are never sent to OpenAI or included in exports.
+- **Third-party API keys** added in Settings stay in `localStorage` and are only attached to the fetch that references them; their values are never sent to OpenAI (only key names may be sent in the parse prompt) and they are never included in exports.
 - **Exports** exclude the OpenAI key, third-party API keys, and cached payloads.
 - **Direct data providers** receive requests from your browser/extension, so they see your IP address and the query (for example a city or ticker). See [`PRIVACY.md`](PRIVACY.md) for details.
 

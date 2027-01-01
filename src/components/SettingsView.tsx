@@ -184,7 +184,7 @@ export function SettingsView({
         <h3>Third-party API keys</h3>
         <p className="widget-muted">
           Optional keys for gated APIs. The agent references a key by name (e.g.{" "}
-          <code>{"{{NAME}}"}</code>) when building a request. These keys are stored locally in
+          <code>{"{{NAME}}"}</code>) when building a request. Key values are stored locally in
           localStorage and are never sent to OpenAI.</p>
         {entries.length > 0 && (
           <ul className="settings-keys">
