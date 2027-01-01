@@ -51,16 +51,38 @@ export function loadCache<T>(sourceKey: string): { data: T; fetchedAt: number } 
     "cache." + sourceKey,
     null,
   );
-  if (!entry || typeof entry.fetchedAt !== "number") return null;
+  if (!entry || typeof entry !== "object" || typeof entry.fetchedAt !== "number") return null;
+  if (entry.data === undefined || entry.data === null) return null;
   return { data: entry.data, fetchedAt: entry.fetchedAt };
 }
 
 export function saveCache<T>(sourceKey: string, data: T): void {
-  saveJSON("cache." + sourceKey, { v: 1, data, fetchedAt: Date.now() });
+  saveJSON("cache." + sourceKey, { data, fetchedAt: Date.now() });
 }
 
 export function isFresh(fetchedAt: number, ttl = CACHE_TTL_MS): boolean {
   return Date.now() - fetchedAt < ttl;
+}
+
+const REFRESH_ALL_KEY = NS + "lastRefreshAll";
+
+/** Mark every cache entry older than now as stale for the next widget mount. */
+export function markAllCachesStale(): void {
+  try {
+    localStorage.setItem(REFRESH_ALL_KEY, String(Date.now()));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function lastRefreshAllAt(): number {
+  try {
+    const raw = localStorage.getItem(REFRESH_ALL_KEY);
+    const value = raw ? Number(raw) : 0;
+    return Number.isFinite(value) ? value : 0;
+  } catch {
+    return 0;
+  }
 }
 
 /** Remove every `mynews.cache.*` entry. */

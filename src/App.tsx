@@ -45,7 +45,7 @@ import {
   updateTopic,
   useTopicFeeds,
 } from "./storage/readerStore";
-import { clearAllCaches } from "./storage/tabStorage";
+import { markAllCachesStale } from "./storage/tabStorage";
 import type { TopicFeed } from "./types/tab";
 import type { GenericMapping, WidgetConfig } from "./types/widget";
 
@@ -279,7 +279,10 @@ export default function App() {
   );
 
   const refreshAll = useCallback(() => {
-    clearAllCaches();
+    // Mark existing cache entries stale (instead of deleting them) so every
+    // mounted widget bypasses TTL while offline refetches can still fall back
+    // to the previous copy.
+    markAllCachesStale();
     setRefreshToken((n) => n + 1);
   }, []);
 
@@ -337,6 +340,7 @@ export default function App() {
                 onMappingResolved={handleMappingResolved}
                 onUpdateParams={updateWidgetParams}
                 onOpenSettings={openSettings}
+                onNewTopic={openNewTopic}
                 onChangeProfile={() => setPickerOpen(true)}
                 refreshToken={refreshToken}
                 onReorder={reorderWidgets}
@@ -351,6 +355,7 @@ export default function App() {
                       apiKeys={apiKeys}
                       onEdit={openEditTopic}
                       onDelete={handleRemoveTopic}
+                      onNewTopic={openNewTopic}
                       refreshToken={refreshToken}
                     />
                   ))}
