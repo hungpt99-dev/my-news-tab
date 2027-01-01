@@ -309,7 +309,7 @@ Legacy `tabit.*` reader keys are migrated to `mynews.*` on first read. The old r
 
 **Optional `host_permissions`:**
 
-- `https://*/*` — requested at runtime for any-source agent widgets. Chrome prompts the first time you enable one.
+- `https://*/*` is declared only so Chrome allows requesting an exact origin at runtime. The extension requests `https://<needed-host>/*` from a user click, for example **Allow site access** on an agent widget or custom RSS feed submission.
 
 Revoke optional access anytime in `chrome://extensions` → Details → Site access, or remove the extension. No permission grants filesystem, history, tabs, or clipboard access.
 
