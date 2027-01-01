@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { TopicFeed } from "../types/tab";
-import { VIETNAMESE_FEEDS, VIETNAMESE_PRIORITY } from "../services/fetchers/vietnamese";
+import { VIETNAMESE_FEEDS } from "../services/fetchers/vietnamese";
 import { isSafeHttpsUrl } from "../ai/safety";
 import { requestOriginPermission } from "../permissions";
 
@@ -24,7 +24,7 @@ export function TopicEditor({ initial, onSave, onClose }: Props) {
   const [sourceMode, setSourceMode] = useState<TopicFeed["sourceMode"]>(initial?.sourceMode ?? "google");
   const [rssText, setRssText] = useState((initial?.rssFeeds ?? []).join("\n"));
   const [viPreferred, setViPreferred] = useState<string[]>(
-    initial?.viPreferred ?? [...VIETNAMESE_PRIORITY],
+    initial?.viPreferred ?? VIETNAMESE_FEEDS.map((f) => f.name),
   );
   const [error, setError] = useState("");
 
@@ -65,7 +65,12 @@ export function TopicEditor({ initial, onSave, onClose }: Props) {
       query: q || t,
       sourceMode,
       rssFeeds: sourceMode === "rss" ? feeds : undefined,
-      viPreferred: sourceMode === "vietnamese" ? (viPreferred.length ? viPreferred : [...VIETNAMESE_PRIORITY]) : undefined,
+      viPreferred:
+        sourceMode === "vietnamese"
+          ? viPreferred.length
+            ? viPreferred
+            : VIETNAMESE_FEEDS.map((f) => f.name)
+          : undefined,
     };
     onSave(input);
   }

@@ -2,12 +2,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchWidgetData } from "../services/fetchWidgetData";
 import { KeyMissingError, PermissionNeededError } from "../services/fetchers/generic";
 import type { ApiKeys } from "../storage/apiKeyStorage";
-import { cacheKey, isFresh, loadCache } from "../storage/tabStorage";
+import { cacheKey, isFresh, lastRefreshAllAt, loadCache } from "../storage/tabStorage";
 import type { GenericMapping, WidgetConfig, WidgetData } from "../types/widget";
 
 export type WidgetState =
   | { status: "loading" }
-  | { status: "success"; data: WidgetData; fetchedAt: number; stale: boolean }
+  | {
+      status: "success";
+      data: WidgetData;
+      fetchedAt: number;
+      stale: boolean;
+      /** Present when live refresh failed and stale cache is being shown. */
+      error?: string;
+    }
   | {
       status: "error";
       message: string;
@@ -18,16 +25,17 @@ export type WidgetState =
 
 const CACHE_TTL_MS = 20 * 60 * 1000;
 
-/** Source key ignores the generic `mapping` field so write-backs don't bust its cache. */
+/** Per-source key: omit widget id and generic mapping so equal sources share cache. */
 function sourceKey(config: WidgetConfig): string {
   const { mapping: _mapping, ...rest } = config.params as unknown as Record<string, unknown>;
-  return `${config.id}:${JSON.stringify(rest)}`;
+  return `${config.type}:${JSON.stringify(rest)}`;
 }
 
-function readCache(config: WidgetConfig): { data: WidgetData; fetchedAt: number } | null {
+function readFreshCache(config: WidgetConfig): { data: WidgetData; fetchedAt: number } | null {
   const entry = loadCache<WidgetData>(sourceKey(config));
   if (!entry) return null;
   if (!isFresh(entry.fetchedAt, CACHE_TTL_MS)) return null;
+  if (entry.fetchedAt < lastRefreshAllAt()) return null;
   return entry;
 }
 
@@ -38,10 +46,7 @@ function readStaleCache(config: WidgetConfig): { data: WidgetData; fetchedAt: nu
 function writeCache(config: WidgetConfig, data: WidgetData): number {
   const fetchedAt = Date.now();
   try {
-    localStorage.setItem(
-      cacheKey(sourceKey(config)),
-      JSON.stringify({ v: 1, data, fetchedAt }),
-    );
+    localStorage.setItem(cacheKey(sourceKey(config)), JSON.stringify({ data, fetchedAt }));
   } catch {
     // Cache is best-effort; ignore quota errors.
   }
@@ -63,6 +68,8 @@ export function useWidgetData(
   const [state, setState] = useState<WidgetState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const { apiKeys, refreshToken = 0 } = options;
+  const forceNext = useRef(false);
+  const lastRefreshToken = useRef(refreshToken);
 
   // Keep the latest mapping callback in a ref so it doesn't need to be a
   // useEffect dependency (avoids re-fetch churn from changing identities).
@@ -70,21 +77,26 @@ export function useWidgetData(
   onMappingResolved.current = options.onMappingResolved;
 
   const retry = useCallback(() => {
-    try {
-      localStorage.removeItem(cacheKey(sourceKey(config)));
-    } catch {
-      /* ignore */
-    }
+    // Keep the stale cache in place: if the refetch fails offline, the old copy
+    // is still shown with its last-updated timestamp.
+    forceNext.current = true;
     setAttempt((n) => n + 1);
-  }, [config]);
+  }, []);
 
   useEffect(() => {
     if (config.type === "unsupported") return;
 
-    const cached = readCache(config);
-    if (cached) {
-      setState({ status: "success", data: cached.data, fetchedAt: cached.fetchedAt, stale: false });
-      return;
+    const refreshChanged = refreshToken !== lastRefreshToken.current;
+    lastRefreshToken.current = refreshToken;
+    const force = forceNext.current || refreshChanged;
+    forceNext.current = false;
+
+    if (!force) {
+      const cached = readFreshCache(config);
+      if (cached) {
+        setState({ status: "success", data: cached.data, fetchedAt: cached.fetchedAt, stale: false });
+        return;
+      }
     }
 
     const controller = new AbortController();
@@ -117,12 +129,18 @@ export function useWidgetData(
           });
           return;
         }
+        const message = err instanceof Error ? err.message : "Something went wrong";
         const stale = readStaleCache(config);
         if (stale) {
-          setState({ status: "success", data: stale.data, fetchedAt: stale.fetchedAt, stale: true });
+          setState({
+            status: "success",
+            data: stale.data,
+            fetchedAt: stale.fetchedAt,
+            stale: true,
+            error: message,
+          });
           return;
         }
-        const message = err instanceof Error ? err.message : "Something went wrong";
         setState({ status: "error", message });
       });
     return () => controller.abort();

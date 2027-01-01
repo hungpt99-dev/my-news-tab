@@ -1,14 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type {
-  ArticleSummariesStore,
-  FilterState,
-  FiltersStore,
-  ReadArticlesStore,
-  SavedArticle,
-  SavedArticlesStore,
-  TopicFeed,
-  TopicFeedsStore,
-} from "../types/tab";
+import type { FilterState, SavedArticle, TopicFeed } from "../types/tab";
 import type { NewsArticle } from "../types/widget";
 import { articleId } from "../utils/articleId";
 import { loadJSON, saveJSON } from "./tabStorage";
@@ -17,7 +8,21 @@ import { loadJSON, saveJSON } from "./tabStorage";
  * Shared reader state backed by localStorage (`mynews.*`), exposed through
  * useSyncExternalStore so every News widget, topic feed, Saved view and Search
  * stays in sync without prop drilling or a context provider.
+ *
+ * Stored values use the direct JSON shapes documented in the README:
+ *   mynews.readArticles      -> string[]
+ *   mynews.savedArticles     -> SavedArticle[]
+ *   mynews.articleSummaries  -> Record<articleId, string>
+ *   mynews.topicFeeds        -> TopicFeed[]
+ *   mynews.filters           -> Record<widgetId, FilterState>
+ * Legacy `{ v: 1, ids/items/feeds/map/byWidget }` wrappers are still read.
  */
+
+export const READ_ARTICLES_KEY = "readArticles";
+export const SAVED_ARTICLES_KEY = "savedArticles";
+export const ARTICLE_SUMMARIES_KEY = "articleSummaries";
+export const TOPIC_FEEDS_KEY = "topicFeeds";
+export const FILTERS_KEY = "filters";
 
 export const DEFAULT_FILTER: FilterState = {
   readFilter: "all",
@@ -48,55 +53,93 @@ function hookStorage(): void {
   });
 }
 
-function loadStore<T extends { v?: number }>(key: string, fallback: T): T {
-  const parsed = loadJSON<T>(key, fallback);
-  if (!parsed || typeof parsed !== "object") return fallback;
-  return { ...fallback, ...parsed } as T;
+function arrayField(raw: unknown, field: string): unknown[] {
+  if (Array.isArray(raw)) return raw;
+  if (raw && typeof raw === "object") {
+    const legacy = (raw as Record<string, unknown>)[field];
+    if (Array.isArray(legacy)) return legacy;
+  }
+  return [];
 }
 
-function readIdsStore(): ReadArticlesStore {
-  const s = loadStore<ReadArticlesStore>("readArticles", { v: 1, ids: [] });
-  return { v: 1, ids: Array.isArray(s.ids) ? s.ids.filter((x): x is string => typeof x === "string") : [] };
+export function loadReadArticles(): string[] {
+  const raw = loadJSON<unknown>(READ_ARTICLES_KEY, null);
+  return arrayField(raw, "ids").filter((x): x is string => typeof x === "string");
 }
 
-function savedStore(): SavedArticlesStore {
-  const s = loadStore<SavedArticlesStore>("savedArticles", { v: 1, items: [] });
-  return { v: 1, items: Array.isArray(s.items) ? s.items.filter((x) => x && typeof x.id === "string") : [] };
+export function loadSavedArticles(): SavedArticle[] {
+  const raw = loadJSON<unknown>(SAVED_ARTICLES_KEY, null);
+  return arrayField(raw, "items").filter(
+    (x): x is SavedArticle =>
+      !!x && typeof x === "object" && typeof (x as SavedArticle).id === "string",
+  );
 }
 
-function summariesStore(): ArticleSummariesStore {
-  const s = loadStore<ArticleSummariesStore>("articleSummaries", { v: 1, map: {} });
+export function loadArticleSummaries(): Record<string, string> {
+  const raw = loadJSON<unknown>(ARTICLE_SUMMARIES_KEY, null);
+  let source: unknown = raw;
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const legacyMap = (raw as Record<string, unknown>).map;
+    if (legacyMap && typeof legacyMap === "object" && !Array.isArray(legacyMap)) {
+      source = legacyMap;
+    }
+  }
+  const out: Record<string, string> = {};
+  if (source && typeof source === "object" && !Array.isArray(source)) {
+    for (const [key, value] of Object.entries(source as Record<string, unknown>)) {
+      if (typeof value === "string") out[key] = value;
+    }
+  }
+  return out;
+}
+
+export function loadTopicFeeds(): TopicFeed[] {
+  const raw = loadJSON<unknown>(TOPIC_FEEDS_KEY, null);
+  return arrayField(raw, "feeds").filter(
+    (x): x is TopicFeed => !!x && typeof x === "object" && typeof (x as TopicFeed).id === "string",
+  );
+}
+
+function normalizeFilter(raw: unknown): FilterState {
+  if (!raw || typeof raw !== "object") return DEFAULT_FILTER;
+  const value = raw as Partial<FilterState>;
   return {
-    v: 1,
-    map: s.map && typeof s.map === "object" ? (s.map as Record<string, string>) : {},
+    readFilter: value.readFilter === "unread" ? "unread" : "all",
+    sourceFilter: Array.isArray(value.sourceFilter)
+      ? value.sourceFilter.filter((x): x is string => typeof x === "string")
+      : [],
+    sortBy: value.sortBy === "source" ? "source" : "newest",
   };
 }
 
-function topicsStore(): TopicFeedsStore {
-  const s = loadStore<TopicFeedsStore>("topicFeeds", { v: 1, feeds: [] });
-  return { v: 1, feeds: Array.isArray(s.feeds) ? s.feeds.filter((x) => x && typeof x.id === "string") : [] };
+export function loadFilters(): Record<string, FilterState> {
+  const raw = loadJSON<unknown>(FILTERS_KEY, null);
+  let source: unknown = raw;
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const legacy = (raw as Record<string, unknown>).byWidget;
+    if (legacy && typeof legacy === "object" && !Array.isArray(legacy)) source = legacy;
+  }
+  const out: Record<string, FilterState> = {};
+  if (source && typeof source === "object" && !Array.isArray(source)) {
+    for (const [id, value] of Object.entries(source as Record<string, unknown>)) {
+      out[id] = normalizeFilter(value);
+    }
+  }
+  return out;
 }
 
-function filtersStore(): FiltersStore {
-  const s = loadStore<FiltersStore>("filters", { v: 1, byWidget: {} });
-  return {
-    v: 1,
-    byWidget: s.byWidget && typeof s.byWidget === "object" ? (s.byWidget as Record<string, FilterState>) : {},
-  };
-}
-
-let readIds: string[] = readIdsStore().ids;
-let savedItems: SavedArticle[] = savedStore().items;
-let summaries: Record<string, string> = summariesStore().map;
-let topicFeeds: TopicFeed[] = topicsStore().feeds;
-let filters: Record<string, FilterState> = filtersStore().byWidget;
+let readIds: string[] = loadReadArticles();
+let savedItems: SavedArticle[] = loadSavedArticles();
+let summaries: Record<string, string> = loadArticleSummaries();
+let topicFeeds: TopicFeed[] = loadTopicFeeds();
+let filters: Record<string, FilterState> = loadFilters();
 
 function reloadFromStorage(): void {
-  readIds = readIdsStore().ids;
-  savedItems = savedStore().items;
-  summaries = summariesStore().map;
-  topicFeeds = topicsStore().feeds;
-  filters = filtersStore().byWidget;
+  readIds = loadReadArticles();
+  savedItems = loadSavedArticles();
+  summaries = loadArticleSummaries();
+  topicFeeds = loadTopicFeeds();
+  filters = loadFilters();
 }
 
 // Cross-tab sync.
@@ -107,7 +150,7 @@ if (typeof window !== "undefined") hookStorage();
 export function markRead(id: string): void {
   if (readIds.includes(id)) return;
   readIds = [...readIds, id];
-  saveJSON("readArticles", { v: 1, ids: readIds } satisfies ReadArticlesStore);
+  saveJSON(READ_ARTICLES_KEY, readIds);
   emit();
 }
 
@@ -122,7 +165,7 @@ export function markAllRead(ids: string[]): void {
   }
   if (!changed) return;
   readIds = [...set];
-  saveJSON("readArticles", { v: 1, ids: readIds } satisfies ReadArticlesStore);
+  saveJSON(READ_ARTICLES_KEY, readIds);
   emit();
 }
 
@@ -138,14 +181,14 @@ export function saveArticle(article: NewsArticle, summary?: string): void {
     savedAt: Date.now(),
   };
   savedItems = [item, ...savedItems];
-  saveJSON("savedArticles", { v: 1, items: savedItems } satisfies SavedArticlesStore);
+  saveJSON(SAVED_ARTICLES_KEY, savedItems);
   emit();
 }
 
 export function unsaveArticle(id: string): void {
   if (!savedItems.some((s) => s.id === id)) return;
   savedItems = savedItems.filter((s) => s.id !== id);
-  saveJSON("savedArticles", { v: 1, items: savedItems } satisfies SavedArticlesStore);
+  saveJSON(SAVED_ARTICLES_KEY, savedItems);
   emit();
 }
 
@@ -153,7 +196,7 @@ export function setSummary(id: string, text: string): void {
   if (!text) return;
   if (summaries[id] === text) return;
   summaries = { ...summaries, [id]: text };
-  saveJSON("articleSummaries", { v: 1, map: summaries } satisfies ArticleSummariesStore);
+  saveJSON(ARTICLE_SUMMARIES_KEY, summaries);
   emit();
 }
 
@@ -163,7 +206,7 @@ export function getSummary(id: string): string | undefined {
 
 export function addTopic(feed: TopicFeed): void {
   topicFeeds = [...topicFeeds, feed];
-  saveJSON("topicFeeds", { v: 1, feeds: topicFeeds } satisfies TopicFeedsStore);
+  saveJSON(TOPIC_FEEDS_KEY, topicFeeds);
   emit();
 }
 
@@ -173,20 +216,20 @@ export function updateTopic(id: string, patch: Partial<Omit<TopicFeed, "id">>): 
   const next = [...topicFeeds];
   next[idx] = { ...next[idx], ...patch };
   topicFeeds = next;
-  saveJSON("topicFeeds", { v: 1, feeds: topicFeeds } satisfies TopicFeedsStore);
+  saveJSON(TOPIC_FEEDS_KEY, topicFeeds);
   emit();
 }
 
 export function deleteTopic(id: string): void {
   topicFeeds = topicFeeds.filter((f) => f.id !== id);
-  saveJSON("topicFeeds", { v: 1, feeds: topicFeeds } satisfies TopicFeedsStore);
+  saveJSON(TOPIC_FEEDS_KEY, topicFeeds);
   emit();
 }
 
 export function setFilter(widgetId: string, patch: Partial<FilterState>): void {
   const current = filters[widgetId] ?? DEFAULT_FILTER;
   filters = { ...filters, [widgetId]: { ...current, ...patch } };
-  saveJSON("filters", { v: 1, byWidget: filters } satisfies FiltersStore);
+  saveJSON(FILTERS_KEY, filters);
   emit();
 }
 
@@ -209,5 +252,9 @@ export function useTopicFeeds(): TopicFeed[] {
 }
 
 export function useFilterState(widgetId: string): FilterState {
-  return useSyncExternalStore(subscribe, () => filters[widgetId] ?? DEFAULT_FILTER, () => filters[widgetId] ?? DEFAULT_FILTER);
+  return useSyncExternalStore(
+    subscribe,
+    () => filters[widgetId] ?? DEFAULT_FILTER,
+    () => filters[widgetId] ?? DEFAULT_FILTER,
+  );
 }

@@ -12,7 +12,7 @@ It is **BYOK** (bring your own key): paste your OpenAI API key once in Settings,
 
 News articles get read/unread state, two-line summaries, bookmarks, topic feeds, source filters, and a global search. Vietnamese prompts prefer VnExpress, Tuổi Trẻ, and Dân Trí, then fill remaining slots from Google News.
 
-Everything is local-first: widgets, topics, reads, saves, summaries, filters, and settings live in `localStorage`; the OpenAI key lives in `chrome.storage.local` and is read only by the service worker.
+Everything is local-first: widgets, topics, reads, saves, summaries, filters, and settings use `localStorage` with direct JSON shapes; the OpenAI key lives in `chrome.storage.local` and is read only by the service worker.
 
 ## Highlights
 
@@ -23,7 +23,7 @@ Everything is local-first: widgets, topics, reads, saves, summaries, filters, an
 - **Vietnamese sources** — VnExpress, Tuổi Trẻ, Dân Trí, Thanh Niên, VietnamNet, Tiền Phong, with Google News fallback.
 - **Read/unread state** — clicked articles dim to 55% and stay dimmed across new-tab reloads.
 - **Topic feeds and saved articles** — multiple independent news feeds, plus bookmarks you can revisit later.
-- **Article summaries** — two-line summaries cached per article; direct/background AI when available, RSS fallback otherwise.
+- **Article summaries** — two-line summaries cached per article; AI when available, RSS fallback otherwise.
 - **Smart cache** — 20-minute per-source TTL, manual refresh, refresh-all, and stale-cache fallback when offline.
 - **Import/export and local privacy** — back up widgets and reader state as JSON; keys and caches are never exported.
 
@@ -83,9 +83,9 @@ The field stays blank after saving; the key is never shown back to the page. A m
 
 ## How it fits together
 
-- **Extension (`src/`)** — React + TypeScript app that overrides the new tab page. Renders the reader, widgets, profiles, and keyless fetches directly from the browser.
+- **Extension (`src/`)** — React + TypeScript app that overrides the new tab page. Renders the reader, legacy widgets, profiles, and keyless fetches directly from the browser.
 - **Service worker (`src/background/`)** — Manifest V3 background worker. Holds the user's OpenAI key in `chrome.storage.local`, handles typed messages from the page, calls `https://api.openai.com/v1/chat/completions` directly, validates model JSON, retries once on invalid output, and enforces timeouts.
-- **Storage** — Reader data lives in `localStorage` (`mynews.*` reader stores and existing `smart-homepage.*` settings). The OpenAI key lives separately in `chrome.storage.local`; the 1-hour prompt parse cache lives in `chrome.storage.session`.
+- **Storage** — Reader data lives in `localStorage`: `mynews.*` stores use direct JSON arrays/maps (legacy `{ v: 1, ... }` wrappers are still accepted on read), while existing profile/settings keys stay under `smart-homepage.*`. The OpenAI key lives separately in `chrome.storage.local`; the 1-hour prompt parse cache lives in `chrome.storage.session`.
 - **Data flow** — prompt → typed message → service worker → OpenAI (`gpt-4o-mini`) → validated widget config → cached fetch (`mynews.cache.<sourceKey>`, 20-minute TTL) → render. Topic feeds and news widgets reuse the same `NewsWidget` + `ArticleCard` pipeline.
 
 ```text
@@ -156,7 +156,7 @@ prompt ──▶ page message ──▶ background service worker ──▶ Open
 **Reading dims an article and persists across reloads.**
 
 - Clicking an article marks it read; the whole card renders at ~55% opacity with a non-bold title.
-- Unread articles show an accent-green dot.
+- Unread articles show an accent-green dot in the card's tag row.
 - **Mark all as read** works per News widget/topic feed.
 - **All / Unread only** filter persists per widget under `mynews.filters`.
 
@@ -168,12 +168,14 @@ prompt ──▶ page message ──▶ background service worker ──▶ Open
 - Cards render immediately with a fallback summary from the RSS description or title, trimmed to ~140 characters.
 - When the service worker has a key, the cached summary can be upgraded once via OpenAI; failures keep the fallback.
 - The worker may fetch the article page directly using existing host access, extracts plain text without `DOMParser`, and treats the page as untrusted data; HTML is never rendered or executed.
+- No `@mozilla/readability` dependency; the worker uses a lightweight regex text extraction before calling OpenAI.
 
 ### Topic feeds
 
 **Independent news feeds managed from the top bar and Topics view.**
 
 - Fields: `id`, `title`, `query`, `sourceMode` (`google` | `rss` | `vietnamese`), optional `rssFeeds` / `viPreferred`, `createdAt`.
+- Read state is shared through `mynews.readArticles`; each feed's read/source/sort filters persist under its own widget id in `mynews.filters`.
 - Create with **New topic**, rename or delete from the Topics view (or the feed header).
 - Three modes: Google News query, custom public HTTPS RSS URL list, Vietnamese RSS (+ Google fallback). Custom RSS asks for the exact feed host permissions when you submit the form.
 - Persisted in `mynews.topicFeeds`; rendered with the same article card component as profile News widgets.
@@ -192,7 +194,8 @@ prompt ──▶ page message ──▶ background service worker ──▶ Open
 
 - VnExpress, Tuổi Trẻ, Dân Trí, Thanh Niên, VietnamNet, Tiền Phong.
 - Vietnamese prompts prefer VnExpress, Tuổi Trẻ, and Dân Trí, then fill remaining slots from Google News (`hl=vi`, `gl=VN`).
-- Unreachable feeds are skipped silently; other feeds and the Google fallback still populate the widget.
+- Unreachable feeds are skipped silently; other feeds and the Google fallback still populate the widget. If every feed fails, cached data is preserved instead of overwriting it with an empty list.
+- Manual Vietnamese topics default to all six feeds and can choose any subset.
 - RSS parsing stays in the page where `DOMParser` is available; the service worker only handles AI calls, summaries, and text extraction.
 
 ### Search and filtering
@@ -200,8 +203,9 @@ prompt ──▶ page message ──▶ background service worker ──▶ Open
 **Find any loaded article; tune each feed independently.**
 
 - Global search box in the top bar searches titles and summaries across all loaded News widgets and topic feeds (session index, case-insensitive, accent-insensitive).
-- Per-widget controls: **All / Unread only**, multi-select source filter, sort by newest or source.
+- Per-widget controls: **All / Unread only**, multi-source filter menu, sort by newest or source.
 - Filter state persists per widget in `mynews.filters`.
+- A missing or stale feed shows an inline error/retry state or a centered empty state with **Add a topic**, never a broken layout.
 
 ### Export / import / reset
 
@@ -216,10 +220,10 @@ prompt ──▶ page message ──▶ background service worker ──▶ Open
 
 **20-minute per-source TTL with manual overrides.**
 
-- Entries live in `mynews.cache.<sourceKey>` as `{ v: 1, data, fetchedAt }`.
-- Fresh cache is used immediately; otherwise the widget fetches and updates the cache.
-- Each widget/topic feed has a refresh button that bypasses TTL; **Refresh all** clears all caches and refetches every widget.
-- On failure, stale cached data is shown with a "offline — showing cached data from …" note and a last-updated label. With no cache, an empty or error state renders instead of a broken layout.
+- Entries live at `mynews.cache.<sourceKey>` as `{ data, fetchedAt }`; `sourceKey` is derived from widget type + params (not the widget id), so equal sources share one cache entry.
+- Fresh cache (within 20 minutes) is used immediately; otherwise the widget fetches and updates the cache.
+- Each widget/topic feed has a refresh button that bypasses TTL; **Refresh all** marks existing entries stale and forces mounted widgets to refetch. Old cache copies stay on disk so a failed refetch can still fall back to them. A `mynews.lastRefreshAll` marker makes this work for widgets mounted later.
+- On failure, stale cached data is shown with an inline banner, a **Retry** button, and the last-updated label. With no cache, an inline error with retry renders instead of a broken layout.
 - Validated prompt parses are cached for 1 hour in `chrome.storage.session` so repeated prompts are not paid for twice; no key is stored there.
 
 ### Settings
@@ -228,7 +232,7 @@ prompt ──▶ page message ──▶ background service worker ──▶ Open
 
 - **OpenAI API key** — Save, Test, Delete; device-local and spending-limit notice.
 - **General** — font scale, 12/24-hour time, time zone.
-- **Sources and Vietnamese News** — built-in sources, optional third-party API keys, and the six Vietnamese feeds.
+- **Sources and Vietnamese News** — built-in source overview, optional third-party API keys for gated agent sources, and the six Vietnamese feeds with routing behavior.
 - **Cache** — entry count, size, and clear-cache action.
 - **Data** — export, import, reset.
 - **About** — product summary, repository link, TailorTab attribution, license status.
@@ -261,25 +265,26 @@ prompt ──▶ page message ──▶ background service worker ──▶ Open
 | Sports | ESPN site API (unofficial) | No | No |
 | Weather | Open-Meteo + Open-Meteo geocoding | No | No |
 | Daily Quote (preset) | ZenQuotes API | No | No |
+| Custom topic feed | User-supplied public HTTPS RSS URL | No | Content-dependent |
 | Crypto price (agent) | Coinbase spot API | No | No |
 | FX rates (agent) | Frankfurter | No | No |
 | Repos / commits (agent) | GitHub API | No (optional key via `{{NAME}}`) | No |
 | Summaries / lookups (agent) | Wikipedia REST | No | No |
 | Country data (agent) | REST Countries | No | No |
-| Custom topic feed | User-supplied public HTTPS RSS URL | No | Content-dependent |
 
 ## Storage schema
 
-Reader stores use the existing `v: 1` JSON wrappers. The OpenAI key and parse cache are not in `localStorage` and are never exported.
+New reader stores use the direct JSON shapes below. Previous `{ v: 1, ... }` reader wrappers and legacy `tabit.*` keys are still accepted on read and migrated to `mynews.*`. The OpenAI key and parse cache are not in `localStorage` and are never exported.
 
 | Storage key | Contents | TTL |
 |---|---|---|
-| `mynews.readArticles` | `{ v: 1, ids: string[] }` canonical article IDs (URL, fallback `source:title`) | Persistent |
-| `mynews.savedArticles` | `{ v: 1, items: SavedArticle[] }` (`id`, `title`, `url`, `source`, `summary`, `savedAt`) | Persistent |
-| `mynews.articleSummaries` | `{ v: 1, map: Record<articleId, string> }` | Persistent |
-| `mynews.topicFeeds` | `{ v: 1, feeds: TopicFeed[] }` | Persistent |
-| `mynews.filters` | `{ v: 1, byWidget: Record<widgetId, FilterState> }` | Persistent |
-| `mynews.cache.<sourceKey>` | `{ v: 1, data, fetchedAt }` | 20 minutes (stale copy kept for offline fallback) |
+| `mynews.readArticles` | `string[]` of canonical article IDs (URL, fallback `source:title`) | Persistent |
+| `mynews.savedArticles` | `SavedArticle[]` (`id`, `title`, `url`, `source`, `summary`, `savedAt`) | Persistent |
+| `mynews.articleSummaries` | `Record<articleId, string>` | Persistent |
+| `mynews.topicFeeds` | `TopicFeed[]` (`id`, `title`, `query`, `sourceMode`, optional `rssFeeds` / `viPreferred`, `createdAt`) | Persistent |
+| `mynews.filters` | `Record<widgetId, FilterState>` (`readFilter`, `sourceFilter`, `sortBy`) | Persistent |
+| `mynews.cache.<sourceKey>` | `{ data, fetchedAt }` | 20 minutes; stale copy kept for offline fallback |
+| `mynews.lastRefreshAll` | Timestamp marker used by **Refresh all** to treat older cache entries as stale | Replaced on each refresh-all |
 | `smart-homepage.profileWidgets.v1` | Per-profile widget lists | Persistent |
 | `smart-homepage.activeProfile.v1` | Active profile id | Persistent |
 | `smart-homepage.localCity.v1` | City for the Local profile | Persistent |
@@ -289,7 +294,7 @@ Reader stores use the existing `v: 1` JSON wrappers. The OpenAI key and parse ca
 | `chrome.storage.local` → `mynews.openaiApiKey` | User's OpenAI API key; read only by the service worker | Persistent until Delete/Reset |
 | `chrome.storage.session` → `mynews.parse.v1:<hash>` | Validated prompt parse response cache; no key material | 1 hour / browser session |
 
-Legacy `tabit.*` reader keys are migrated to `mynews.*` on first read. The old rate-limit device id (`smart-homepage.deviceId.v1`) is removed on startup and is no longer generated.
+Legacy `smart-homepage.widgets.v1` and `tabit.*` keys are read/migrated where applicable. The old rate-limit device id (`smart-homepage.deviceId.v1`) is removed on startup and is no longer generated.
 
 ## Permissions
 
@@ -351,4 +356,10 @@ Repository: https://github.com/hungpt99-dev/my-news-tab
 
 **Why do summaries look like article snippets?** If there is no key, the request fails, or the article origin is not permitted, My News Tab keeps the RSS description/title fallback trimmed to ~140 characters.
 
-**How do I clear everything, including the key?** Settings → Data → Reset to defaults. It clears local reader data, third-party API keys, and the saved OpenAI key.
+**What happens when a Vietnamese feed is down?** It is skipped silently while other feeds and Google News fill in. If every configured feed fails, stale cached data is preserved and shown with a retry note; with no cache, an inline error is shown.
+
+**Why did my article stay read after reopening a new tab?** Read state is persisted per canonical article ID in `mynews.readArticles`.
+
+**How do I clear everything, including the key?** Settings → Data → Reset to defaults. It clears local reader data, third-party API keys, cache, settings, and the saved OpenAI key.
+
+**How does refresh interact with the cache?** Per-widget refresh bypasses the TTL and refetches while keeping the previous cache entry until a new response succeeds. Refresh all marks all older entries stale and forces mounted widgets to refetch. Normal renders reuse cache for 20 minutes.

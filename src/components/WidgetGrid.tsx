@@ -10,6 +10,7 @@ interface Props {
   onMappingResolved: (id: string, mapping: GenericMapping) => void;
   onUpdateParams: (id: string, patch: Record<string, unknown>) => void;
   onOpenSettings: (prefillName?: string) => void;
+  onNewTopic?: () => void;
   refreshToken?: number;
   onReorder?: (fromId: string, toId: string) => void;
 }
@@ -21,6 +22,7 @@ export function WidgetGrid({
   onMappingResolved,
   onUpdateParams,
   onOpenSettings,
+  onNewTopic,
   refreshToken = 0,
   onReorder,
 }: Props) {
@@ -60,6 +62,7 @@ export function WidgetGrid({
             onMappingResolved={onMappingResolved}
             onUpdateParams={onUpdateParams}
             onOpenSettings={onOpenSettings}
+            onNewTopic={onNewTopic}
             refreshToken={refreshToken}
             dragHandle={
               <button

@@ -3,14 +3,14 @@ import { isSafeHttpsUrl } from "../../ai/safety";
 import { stripHtml } from "../../utils/html";
 import { fetchVietnameseNews } from "./vietnamese";
 
-async function parseRss(url: string, signal?: AbortSignal): Promise<NewsArticle[]> {
-  if (!isSafeHttpsUrl(url)) return [];
+async function parseRss(url: string, signal?: AbortSignal): Promise<NewsArticle[] | null> {
+  if (!isSafeHttpsUrl(url)) return null;
   try {
     const res = await fetch(url, { signal });
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const xml = await res.text();
     const doc = new DOMParser().parseFromString(xml, "text/xml");
-    if (doc.querySelector("parsererror")) return [];
+    if (doc.querySelector("parsererror")) return null;
     return [...doc.querySelectorAll("item")]
       .slice(0, 8)
       .map((item) => {
@@ -30,7 +30,7 @@ async function parseRss(url: string, signal?: AbortSignal): Promise<NewsArticle[
       })
       .filter((a) => a.title);
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -40,8 +40,9 @@ export async function fetchNews(params: NewsParams, signal?: AbortSignal): Promi
   }
   if (params.sourceMode === "rss" && params.rssFeeds?.length) {
     const results = await Promise.all(params.rssFeeds.map((u) => parseRss(u, signal)));
-    const articles = results.flat().slice(0, 20);
-    return { kind: "news", articles };
+    const working = results.filter((r): r is NewsArticle[] => r !== null);
+    if (working.length === 0) throw new Error("RSS feeds are unreachable");
+    return { kind: "news", articles: working.flat().slice(0, 20) };
   }
   const url =
     `https://news.google.com/rss/search?q=${encodeURIComponent(params.query)}` +
