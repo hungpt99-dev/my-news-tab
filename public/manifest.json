@@ -6,14 +6,21 @@
   "chrome_url_overrides": {
     "newtab": "index.html"
   },
+  "permissions": [
+    "storage"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
   "host_permissions": [
     "https://api.open-meteo.com/*",
+    "https://api.openai.com/*",
     "https://dantri.com.vn/*",
     "https://geocoding-api.open-meteo.com/*",
     "https://news.google.com/*",
     "https://query1.finance.yahoo.com/*",
     "https://site.api.espn.com/*",
-    "https://smart-homepage-api.tailortab.workers.dev/*",
     "https://thanhnien.vn/*",
     "https://tienphong.vn/*",
     "https://tuoitre.vn/*",

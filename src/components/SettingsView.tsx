@@ -3,6 +3,8 @@ import type { ApiKeys } from "../storage/apiKeyStorage";
 import type { FontScale, Prefs } from "../storage/prefsStorage";
 import { CACHE_TTL_MS, cacheStats, clearAllCaches } from "../storage/tabStorage";
 import { VIETNAMESE_FEEDS, VIETNAMESE_PRIORITY } from "../services/fetchers/vietnamese";
+import { aiClient } from "../services/aiClient";
+import { OpenAiKeySection } from "./OpenAiKeySection";
 import {
   applyImport,
   downloadExport,
@@ -16,6 +18,8 @@ interface Props {
   apiKeys: ApiKeys;
   prefs: Prefs;
   prefillName?: string;
+  openAiKeySaved: boolean;
+  onOpenAiKeyChange?: (hasKey: boolean) => void;
   onSaveKeys: (keys: ApiKeys) => void;
   onUpdatePrefs: (patch: Partial<Prefs>) => void;
 }
@@ -45,7 +49,15 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export function SettingsView({ apiKeys, prefs, prefillName, onSaveKeys, onUpdatePrefs }: Props) {
+export function SettingsView({
+  apiKeys,
+  prefs,
+  prefillName,
+  openAiKeySaved,
+  onOpenAiKeyChange,
+  onSaveKeys,
+  onUpdatePrefs,
+}: Props) {
   const [name, setName] = useState(prefillName ?? "");
   const [value, setValue] = useState("");
   const [importError, setImportError] = useState("");
@@ -160,6 +172,8 @@ export function SettingsView({ apiKeys, prefs, prefillName, onSaveKeys, onUpdate
         </div>
       </section>
 
+      <OpenAiKeySection hasKey={openAiKeySaved} onKeyChange={onOpenAiKeyChange} />
+
       <section className="settings-card" id="sources">
         <h2>Sources</h2>
         <p className="widget-muted">
@@ -167,12 +181,11 @@ export function SettingsView({ apiKeys, prefs, prefillName, onSaveKeys, onUpdate
           ESPN, Open-Meteo, and the agent&apos;s anchored APIs (Coinbase, Frankfurter, GitHub,
           Wikipedia, REST Countries).
         </p>
-        <h3>API keys</h3>
+        <h3>Third-party API keys</h3>
         <p className="widget-muted">
-          Save keys for gated APIs. The agent references a key by name (e.g.{" "}
-          <code>{"{{NAME}}"}</code>) when building a request. Keys are stored locally and are never
-          sent to OpenAI.
-        </p>
+          Optional keys for gated APIs. The agent references a key by name (e.g.{" "}
+          <code>{"{{NAME}}"}</code>) when building a request. These keys are stored locally in
+          localStorage and are never sent to OpenAI.</p>
         {entries.length > 0 && (
           <ul className="settings-keys">
             {entries.map(([key, val]) => (
@@ -253,7 +266,8 @@ export function SettingsView({ apiKeys, prefs, prefillName, onSaveKeys, onUpdate
         <h2>Data</h2>
         <p className="widget-muted">
           Export includes widgets, profiles, topic feeds, saved articles, read state, summaries,
-          filters, and settings. API keys and cached fetches are excluded.
+          filters, and settings. The OpenAI key, third-party API keys, and cached fetches are
+          excluded.
         </p>
         <div className="settings-actions">
           <button className="btn-primary" onClick={downloadExport}>
@@ -361,7 +375,8 @@ export function SettingsView({ apiKeys, prefs, prefillName, onSaveKeys, onUpdate
             </div>
             <p>
               This clears all local My News Tab data: profiles, widgets, topic feeds, saved
-              articles, read state, summaries, filters, cache, settings, and locally saved API keys.
+              articles, read state, summaries, filters, cache, settings, third-party API keys, and
+              the saved OpenAI API key.
             </p>
             <p className="form-error">This cannot be undone.</p>
             <div className="modal-actions">
@@ -372,7 +387,7 @@ export function SettingsView({ apiKeys, prefs, prefillName, onSaveKeys, onUpdate
                 className="btn-danger"
                 onClick={() => {
                   resetAllData();
-                  window.location.reload();
+                  void aiClient.deleteKey().finally(() => window.location.reload());
                 }}
               >
                 Reset everything

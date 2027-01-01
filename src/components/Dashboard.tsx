@@ -15,6 +15,9 @@ interface Props {
   onMappingResolved: (id: string, mapping: GenericMapping) => void;
   onUpdateParams: (id: string, patch: Record<string, unknown>) => void;
   onOpenSettings: (prefillName?: string) => void;
+  onOpenAiSettings: () => void;
+  hasOpenAiKey: boolean;
+  promptNotice?: string | null;
   onChangeProfile: () => void;
   refreshToken?: number;
   onReorder?: (fromId: string, toId: string) => void;
@@ -31,6 +34,9 @@ export function Dashboard({
   onMappingResolved,
   onUpdateParams,
   onOpenSettings,
+  onOpenAiSettings,
+  hasOpenAiKey,
+  promptNotice,
   onChangeProfile,
   refreshToken = 0,
   onReorder,
@@ -38,7 +44,13 @@ export function Dashboard({
   return (
     <div className="dashboard">
       <Clock hour12={clockPrefs.hour12} timeZone={clockPrefs.timeZone} />
-      <PromptBar parsing={parsing} onPrompt={onPrompt} />
+      <PromptBar
+        parsing={parsing}
+        onPrompt={onPrompt}
+        hasKey={hasOpenAiKey}
+        notice={promptNotice}
+        onOpenSettings={onOpenAiSettings}
+      />
       {widgets.length === 0 ? (
         <div className="empty-state">
           <p>

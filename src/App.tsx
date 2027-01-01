@@ -11,6 +11,7 @@ import { TopicsView } from "./components/TopicsView";
 import { ProfileBar } from "./components/ProfileBar";
 import { ProfilePicker } from "./components/ProfilePicker";
 import { randomBackground } from "./services/backgrounds";
+import { aiClient } from "./services/aiClient";
 import {
   buildVietnameseNewsConfig,
   isVietnamesePrompt,
@@ -76,6 +77,8 @@ export default function App() {
 
   const [background, setBackground] = useState<string | null>(() => loadBackgroundImage());
   const [parsing, setParsing] = useState(false);
+  const [hasOpenAiKey, setHasOpenAiKey] = useState(false);
+  const [promptNotice, setPromptNotice] = useState<string | null>(null);
   const [settingsPrefill, setSettingsPrefill] = useState<string | undefined>();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [view, setView] = useState("feed");
@@ -87,6 +90,17 @@ export default function App() {
   const topicFeeds = useTopicFeeds();
 
   const widgets = profileWidgets[activeProfile] ?? [];
+
+  useEffect(() => {
+    let alive = true;
+    void aiClient.keyStatus().then((result) => {
+      if (!alive || !result.ok) return;
+      setHasOpenAiKey(result.data.hasKey);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // --- background: paint the stored image instantly, then rotate to a fresh one
   useEffect(() => {
@@ -137,22 +151,39 @@ export default function App() {
 
   const addWidget = useCallback(
     async (prompt: string) => {
-      // Pure Vietnamese news request: route straight to Vietnamese sources.
-      // Compound prompts still go through the backend and get post-processed.
+      // Pure Vietnamese news request: route straight to Vietnamese sources, no key needed.
       const compound = /\b(?:and|also)\b|&|,|;/i.test(prompt);
       if (isVietnamesePrompt(prompt) && !compound) {
+        setPromptNotice(null);
         setActiveWidgets((prev) => [...prev, buildVietnameseNewsConfig(prompt)]);
         return;
       }
+
+      let keyAvailable = hasOpenAiKey;
+      if (!keyAvailable) {
+        const status = await aiClient.keyStatus();
+        keyAvailable = status.ok && status.data.hasKey;
+        setHasOpenAiKey(keyAvailable);
+      }
+      if (!keyAvailable) {
+        setPromptNotice(null);
+        return;
+      }
+
       setParsing(true);
+      setPromptNotice(null);
       try {
         const configs = await parsePrompt(prompt, Object.keys(apiKeys));
+        const first = configs[0];
+        if (first?.type === "unsupported" && first.params.reason) {
+          setPromptNotice(first.params.reason);
+        }
         setActiveWidgets((prev) => [...prev, ...configs]);
       } finally {
         setParsing(false);
       }
     },
-    [apiKeys, setActiveWidgets],
+    [apiKeys, hasOpenAiKey, setActiveWidgets],
   );
 
   const removeWidget = useCallback(
@@ -246,6 +277,16 @@ export default function App() {
     setView("settings");
   }, []);
 
+  const openAiSettings = useCallback(() => {
+    setSettingsPrefill(undefined);
+    setView("settings");
+  }, []);
+
+  const handleOpenAiKeyChange = useCallback((saved: boolean) => {
+    setHasOpenAiKey(saved);
+    setPromptNotice(null);
+  }, []);
+
   // --- topics
   const openNewTopic = useCallback(() => {
     setEditingTopic(null);
@@ -321,6 +362,8 @@ export default function App() {
               apiKeys={apiKeys}
               prefs={prefs}
               prefillName={settingsPrefill}
+              openAiKeySaved={hasOpenAiKey}
+              onOpenAiKeyChange={handleOpenAiKeyChange}
               onSaveKeys={handleSaveKeys}
               onUpdatePrefs={updatePrefs}
             />
@@ -337,6 +380,9 @@ export default function App() {
                 onMappingResolved={handleMappingResolved}
                 onUpdateParams={updateWidgetParams}
                 onOpenSettings={openSettings}
+                onOpenAiSettings={openAiSettings}
+                hasOpenAiKey={hasOpenAiKey}
+                promptNotice={promptNotice}
                 onChangeProfile={() => setPickerOpen(true)}
                 refreshToken={refreshToken}
                 onReorder={reorderWidgets}

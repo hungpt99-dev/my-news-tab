@@ -389,17 +389,46 @@ button {
   margin: 6px 0 0;
 }
 
+.prompt-wrap {
+  max-width: 680px;
+  margin: 0 auto 32px;
+}
+
 .prompt-bar {
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: 680px;
-  margin: 0 auto 32px;
+  margin: 0;
   padding: 6px 6px 6px 16px;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.prompt-hint,
+.prompt-notice {
+  margin: 8px 12px 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.prompt-hint {
+  color: var(--text-muted);
+}
+
+.prompt-notice {
+  color: var(--red);
+}
+
+.prompt-key-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent-green);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
 }
 
 .prompt-bar:focus-within {
@@ -1156,6 +1185,18 @@ button {
   gap: 12px;
   flex-wrap: wrap;
   margin-top: 12px;
+}
+
+.openai-key-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 220px;
+}
+
+.openai-key-input {
+  width: 100%;
 }
 
 .settings-row-label {
@@ -1937,7 +1978,7 @@ a.generic-item-title:hover {
     font-size: 44px;
   }
 
-  .prompt-bar {
+  .prompt-wrap {
     margin-bottom: 24px;
   }
 
