@@ -37,8 +37,8 @@ Everything is local-first: widgets, topics, reads, saves, summaries, filters, an
 - [Permissions](#permissions)
 - [Security & Privacy](#security--privacy)
 - [Development](#development)
-- [FAQ](#faq)
 - [License & Attribution](#license--attribution)
+- [FAQ](#faq)
 
 ## Quick Start
 
@@ -64,7 +64,7 @@ npm run deploy                                 # prints your Worker URL
 
 See [`server/README.md`](server/README.md) for details. Then set `BACKEND_URL` in [`src/backend.ts`](src/backend.ts) and replace the placeholder Worker domain in [`public/manifest.json`](public/manifest.json) with your real one.
 
-Routes used by the extension: `POST /parse` (prompt → widget configs), `POST /shape` (sample → extraction mapping), `POST /fetch` (SSRF-guarded proxy), `POST /summarize` (article summary with text fallback).
+Extension-facing routes: `POST /parse` (prompt → widget configs), `POST /shape` (sample → extraction mapping), and `POST /summarize` (article summary with text fallback). The Worker also exposes `POST /fetch` as an SSRF-guarded proxy; current agent widgets fetch directly from the browser after the user grants optional host access.
 
 ### 2. Extension
 
@@ -90,7 +90,7 @@ Load it in Chrome:
 
 - **Extension (repo root)** — React + TypeScript static app that overrides the new tab page. Renders the reader, legacy widgets, profiles, and keyless fetches directly from the browser.
 - **Backend (`server/`)** — Cloudflare Worker that holds the OpenAI key and runs prompt parsing, response mapping, and optional article summaries. The extension ships with no secrets.
-- **Storage** — `localStorage`. New reader state is namespaced `mynews.*` with a `v: 1` schema field; existing profile/settings keys stay under `smart-homepage.*`.
+- **Storage** — `localStorage`. New reader state is namespaced `mynews.*` (`mynews.readArticles` is an ID array, `mynews.topicFeeds` is a feed array, and so on); existing profile/settings keys stay under `smart-homepage.*`. Legacy `{ v: 1, ... }` reader wrappers are still accepted on read.
 - **Data flow** — prompt → `POST /parse` → widget config → cached fetch (`mynews.cache.<sourceKey>`, 20-minute TTL) → render. Topic feeds and news widgets reuse the same `NewsWidget` + `ArticleCard` pipeline.
 
 ```text
@@ -154,7 +154,7 @@ prompt ──▶ backend /parse ──▶ WidgetConfig ──▶ fetchWidgetData
 
 - Stored in `mynews.articleSummaries`.
 - Cards render immediately with a fallback summary from the RSS description (or title), trimmed to ~140 characters.
-- When the backend `/summarize` route is reachable, the cached summary is upgraded once; failures keep the fallback.
+- On first load, if the backend `/summarize` route answers, the cache entry is upgraded once; failures keep the fallback and never block the card.
 - No `@mozilla/readability` dependency; the Worker does a lightweight readable-text extraction before calling OpenAI.
 
 ### Topic feeds
@@ -162,6 +162,7 @@ prompt ──▶ backend /parse ──▶ WidgetConfig ──▶ fetchWidgetData
 **Independent news feeds managed from the top bar and Topics view.**
 
 - Fields: `id`, `title`, `query`, `sourceMode` (`google` | `rss` | `vietnamese`), optional `rssFeeds` / `viPreferred`, `createdAt`.
+- Read state is shared through `mynews.readArticles`; each feed's read/source/sort filters persist under its own widget id in `mynews.filters`.
 - Create with **New topic**, rename or delete from the Topics view (or the feed header).
 - Three modes: Google News query, custom RSS URL list, Vietnamese RSS (+ Google fallback).
 - Persisted in `mynews.topicFeeds`; rendered with the same article card component as profile News widgets.
@@ -204,21 +205,20 @@ prompt ──▶ backend /parse ──▶ WidgetConfig ──▶ fetchWidgetData
 
 **20-minute per-source TTL with manual overrides.**
 
-- Entries live at `mynews.cache.<sourceKey>` as `{ v: 1, data, fetchedAt }`.
-- Fresh cache is used immediately; otherwise the widget fetches and updates the cache.
-- Each widget/topic feed has a refresh button that bypasses TTL; **Refresh all** clears all caches and refetches every widget.
-- On failure, stale cached data is shown with an "offline — showing cached data from …" note and a last-updated label. With no cache, an empty or error state renders instead of a broken layout.
+- Entries live at `mynews.cache.<sourceKey>` as `{ data, fetchedAt }`; `sourceKey` is derived from widget type + params (not the widget id), so equal sources share one cache entry.
+- Fresh cache (within 20 minutes) is used immediately; otherwise the widget fetches and updates the cache.
+- Each widget/topic feed has a refresh button that bypasses TTL; **Refresh all** marks existing entries stale and forces mounted widgets to refetch. Old cache copies stay on disk so a failed refetch can still fall back to them.
+- On failure, stale cached data is shown with an inline banner, a **Retry** button, and the last-updated label. With no cache, an inline error with retry renders instead of a broken layout; an empty feed shows a centered empty state with **Add a topic**.
 
 ### Settings
 
 **Sectioned settings view reachable from the sidebar.**
 
 - **General** — font scale, 12/24-hour time, time zone.
-- **Sources** — built-in source overview and locally saved API keys for gated agent sources.
-- **Vietnamese News** — the six built-in feeds and routing behavior.
+- **Sources and Vietnamese News** — built-in source overview, locally saved API keys for gated agent sources, and the six Vietnamese feeds with routing behavior.
 - **Cache** — entry count, size, and clear-cache action.
 - **Data** — export, import, reset.
-- **About** — version, repository link, TailorTab attribution, license status.
+- **About** — product summary, repository link, TailorTab attribution, license status.
 
 ### Permissions model
 
@@ -243,6 +243,8 @@ prompt ──▶ backend /parse ──▶ WidgetConfig ──▶ fetchWidgetData
 | Stocks / Watchlist | Yahoo Finance (unofficial) | No | No |
 | Sports | ESPN site API (unofficial) | No | No |
 | Weather | Open-Meteo + Open-Meteo geocoding | No | No |
+| Daily Quote (preset) | ZenQuotes API | No | No |
+| Custom topic feed | User-supplied RSS URL | No | Content-dependent |
 | Crypto price (agent) | Coinbase spot API | No | No |
 | FX rates (agent) | Frankfurter | No | No |
 | Repos / commits (agent) | GitHub API | No (optional key via `{{NAME}}`) | No |
@@ -253,16 +255,17 @@ prompt ──▶ backend /parse ──▶ WidgetConfig ──▶ fetchWidgetData
 
 ## Storage schema
 
-All new reader stores carry a `v: 1` schema field.
+New reader stores use the direct JSON shapes below. Previous `{ v: 1, ... }` reader wrappers and legacy `tabit.*` keys are still accepted on read and migrated to `mynews.*`.
 
 | localStorage key | Contents | TTL |
 |---|---|---|
-| `mynews.readArticles` | `{ v: 1, ids: string[] }` canonical article IDs (URL, fallback `source:title`) | Persistent |
-| `mynews.savedArticles` | `{ v: 1, items: SavedArticle[] }` (`id`, `title`, `url`, `source`, `summary`, `savedAt`) | Persistent |
-| `mynews.articleSummaries` | `{ v: 1, map: Record<articleId, string> }` | Persistent |
-| `mynews.topicFeeds` | `{ v: 1, feeds: TopicFeed[] }` | Persistent |
-| `mynews.filters` | `{ v: 1, byWidget: Record<widgetId, FilterState> }` | Persistent |
-| `mynews.cache.<sourceKey>` | `{ v: 1, data, fetchedAt }` | 20 minutes (stale copy kept for offline fallback) |
+| `mynews.readArticles` | `string[]` of canonical article IDs (URL, fallback `source:title`) | Persistent |
+| `mynews.savedArticles` | `SavedArticle[]` (`id`, `title`, `url`, `source`, `summary`, `savedAt`) | Persistent |
+| `mynews.articleSummaries` | `Record<articleId, string>` | Persistent |
+| `mynews.topicFeeds` | `TopicFeed[]` (`id`, `title`, `query`, `sourceMode`, optional `rssFeeds` / `viPreferred`, `createdAt`) | Persistent |
+| `mynews.filters` | `Record<widgetId, FilterState>` (`readFilter`, `sourceFilter`, `sortBy`) | Persistent |
+| `mynews.cache.<sourceKey>` | `{ data, fetchedAt }` | 20 minutes; stale copy kept for offline fallback |
+| `mynews.lastRefreshAll` | Timestamp marker used by **Refresh all** to treat older cache entries as stale | Replaced on each refresh-all |
 | `smart-homepage.profileWidgets.v1` | Per-profile widget lists | Persistent |
 | `smart-homepage.activeProfile.v1` | Active profile id | Persistent |
 | `smart-homepage.localCity.v1` | City for the Local profile | Persistent |
@@ -271,7 +274,7 @@ All new reader stores carry a `v: 1` schema field.
 | `smart-homepage.apikeys.v1` | User-saved API keys for gated sources (never exported) | Persistent |
 | `smart-homepage.deviceId.v1` | Anonymous device id for backend rate limiting | Persistent |
 
-Legacy `tabit.*` reader keys are migrated to `mynews.*` on first read.
+Legacy `smart-homepage.widgets.v1` and `tabit.*` keys are read/migrated where applicable.
 
 ## Permissions
 
@@ -309,6 +312,14 @@ Revoke optional access anytime in `chrome://extensions` → Details → Site acc
 - `npm run preview` — serve the built `dist/` locally for a quick browser check.
 - Backend: `cd server && npm install && npm run dev` (Wrangler dev), then point `BACKEND_URL` at `http://localhost:8787`.
 
+## License & Attribution
+
+Based on [TailorTab](https://github.com/atinm12/TailorTab) by atinm12.
+
+Neither the upstream repository nor this fork contains a `LICENSE` file. This fork keeps a [`NOTICE`](NOTICE) file with the attribution above and remains **license pending review**; no license has been invented or assigned. Review upstream licensing before public redistribution.
+
+Repository: https://github.com/hungpt99-dev/my-news-tab
+
 ## FAQ
 
 **Do I need the backend to use news, stocks, sports, and weather?** No. Those widgets use keyless public APIs directly. The backend is only for AI prompt parsing, response shaping, and AI summaries.
@@ -321,12 +332,4 @@ Revoke optional access anytime in `chrome://extensions` → Details → Site acc
 
 **How do I clear everything?** Settings → Data → Reset to defaults. Use Export first if you want a backup.
 
-**How does refresh interact with the cache?** Per-widget refresh deletes that widget's cache entry and refetches; Refresh all clears every `mynews.cache.*` entry and refetches all widgets. Normal renders reuse cache for 20 minutes.
-
-## License & Attribution
-
-Based on [TailorTab](https://github.com/atinm12/TailorTab) by atinm12.
-
-The upstream repository shipped **no LICENSE file**. This fork keeps a [`NOTICE`](NOTICE) file with the attribution above and is **license pending review**; no license has been invented or assigned. Review upstream licensing before public redistribution.
-
-Repository: https://github.com/hungpt99-dev/my-news-tab
+**How does refresh interact with the cache?** Per-widget refresh bypasses the TTL and refetches while keeping the previous cache entry until a new response succeeds. Refresh all marks all older entries stale and forces mounted widgets to refetch. Normal renders reuse cache for 20 minutes.
