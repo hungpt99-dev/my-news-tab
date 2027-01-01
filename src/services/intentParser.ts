@@ -1,11 +1,6 @@
-import { BACKEND_URL, backendHeaders } from "../backend";
+import type { RawWidgetIntent } from "../ai/protocol";
+import { aiClient } from "./aiClient";
 import type { GenericRequest, WidgetConfig } from "../types/widget";
-
-interface RawIntent {
-  type?: unknown;
-  title?: unknown;
-  params?: Record<string, unknown>;
-}
 
 function newId(): string {
   return crypto.randomUUID();
@@ -21,8 +16,8 @@ function unsupported(prompt: string, title?: string, reason?: string): WidgetCon
   };
 }
 
-/** Validate backend output and convert it into a WidgetConfig; null if invalid. */
-function toWidgetConfig(raw: RawIntent, prompt: string): WidgetConfig | null {
+/** Validate worker/model output and convert it into a WidgetConfig; null if invalid. */
+function toWidgetConfig(raw: RawWidgetIntent, prompt: string): WidgetConfig | null {
   const title = typeof raw.title === "string" && raw.title ? raw.title : prompt.slice(0, 60);
   const p = raw.params ?? {};
   const base = { id: newId(), title, createdAt: Date.now() };
@@ -143,22 +138,20 @@ function applyVietnameseRouting(configs: WidgetConfig[], prompt: string): Widget
 }
 
 /**
- * Parse a natural-language prompt into one or more WidgetConfigs via the backend
- * (which holds the OpenAI key and rate-limits per device). A compound prompt
+ * Parse a natural-language prompt into one or more WidgetConfigs through the
+ * extension service worker (which holds the user's OpenAI key). A compound prompt
  * ("tesla news and the world cup schedule") yields multiple. Never throws: any
  * failure yields a single "unsupported" placeholder so the UI always renders.
  */
 export async function parsePrompt(prompt: string, keyNames: string[] = []): Promise<WidgetConfig[]> {
   try {
-    const res = await fetch(`${BACKEND_URL}/parse`, {
-      method: "POST",
-      headers: backendHeaders(),
-      body: JSON.stringify({ prompt, keyNames }),
-    });
-    const data = (await res.json()) as { widgets?: RawIntent[]; error?: string };
-    if (!res.ok) throw new Error(data.error || `Parser failed (${res.status})`);
+    const result = await aiClient.parse(prompt, keyNames);
+    if (!result.ok) {
+      if (isVietnamesePrompt(prompt)) return [buildVietnameseNewsConfig(prompt)];
+      return [unsupported(prompt, undefined, result.error.message)];
+    }
 
-    const raws = Array.isArray(data.widgets) ? data.widgets.slice(0, MAX_WIDGETS) : [];
+    const raws = result.data.widgets.slice(0, MAX_WIDGETS);
     const configs = raws
       .map((raw) => toWidgetConfig(raw, prompt))
       .filter((c): c is WidgetConfig => c !== null);
@@ -168,10 +161,8 @@ export async function parsePrompt(prompt: string, keyNames: string[] = []): Prom
       return [unsupported(prompt, undefined, "Couldn't interpret that — try rephrasing it.")];
     }
     return applyVietnameseRouting(configs, prompt);
-  } catch (err) {
-    console.error("Prompt parsing failed:", err);
+  } catch {
     if (isVietnamesePrompt(prompt)) return [buildVietnameseNewsConfig(prompt)];
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return [unsupported(prompt, undefined, message)];
+    return [unsupported(prompt, undefined, "Prompt parsing failed. Try again.")];
   }
 }

@@ -1,8 +1,11 @@
 import type { AiError, AiErrorCode } from "../ai/protocol";
+import { MODEL } from "../ai/prompts";
 
 export const OPENAI_BASE_URL = "https://api.openai.com/v1";
 export const OPENAI_MODELS_URL = `${OPENAI_BASE_URL}/models`;
 export const OPENAI_CHAT_URL = `${OPENAI_BASE_URL}/chat/completions`;
+
+const CHAT_TIMEOUT_MS = 25000;
 
 export class AiFailure extends Error {
   readonly code: AiErrorCode;
@@ -120,4 +123,75 @@ export async function testOpenAiKey(apiKey: string): Promise<void> {
   } catch {
     fail("INVALID_RESPONSE", "OpenAI returned an invalid response while testing the key. Try again.");
   }
+}
+
+function completionContent(raw: unknown): string | null {
+  if (!raw || typeof raw !== "object" || !("choices" in raw)) return null;
+  const choices = raw.choices;
+  if (!Array.isArray(choices) || choices.length === 0) return null;
+  const first = choices[0];
+  if (!first || typeof first !== "object" || !("message" in first)) return null;
+  const message = first.message;
+  if (!message || typeof message !== "object" || !("content" in message)) return null;
+  return typeof message.content === "string" ? message.content : null;
+}
+
+/**
+ * Calls OpenAI Chat Completions with the existing model/settings and validates
+ * the model JSON. Invalid output is retried once; auth/rate-limit errors are
+ * never retried and never include the key or raw request data in messages.
+ */
+export async function callOpenAiJson<T>(
+  apiKey: string,
+  system: string,
+  user: string,
+  validate: (content: string) => T | null,
+  timeoutMs = CHAT_TIMEOUT_MS,
+): Promise<T> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let res: Response;
+    try {
+      res = await timedFetch(
+        OPENAI_CHAT_URL,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model: MODEL,
+            temperature: 0,
+            response_format: { type: "json_object" },
+            messages: [
+              { role: "system", content: system },
+              { role: "user", content: user },
+            ],
+          }),
+        },
+        timeoutMs,
+      );
+    } catch (err) {
+      if (err instanceof AiFailure) throw err;
+      if (isOffline()) {
+        fail("OFFLINE", "You appear to be offline. Check your connection and try again.");
+      }
+      fail("NETWORK", "Could not reach OpenAI. Check your network connection and try again.");
+    }
+
+    if (!res.ok) throw statusFailure(res.status);
+
+    let raw: unknown = null;
+    try {
+      raw = await res.json();
+    } catch {
+      raw = null;
+    }
+    const content = completionContent(raw);
+    if (typeof content === "string") {
+      const parsed = validate(content);
+      if (parsed !== null) return parsed;
+    }
+  }
+  fail("INVALID_RESPONSE", "OpenAI returned an invalid response. Try again.");
 }
