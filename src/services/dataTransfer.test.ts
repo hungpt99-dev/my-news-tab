@@ -102,6 +102,34 @@ describe("parseExportFile", () => {
     });
   });
 
+  it("keeps HTTPS saved image URLs and drops insecure image URLs on import", () => {
+    const raw = {
+      ...validBundle,
+      savedArticles: [
+        {
+          id: "https://example.com/with-image",
+          title: "With image",
+          url: "https://example.com/with-image",
+          source: "Src",
+          imageUrl: "https://cdn.example.com/photo.jpg",
+          savedAt: 1,
+        },
+        {
+          id: "https://example.com/bad-image",
+          title: "Bad image",
+          url: "https://example.com/bad-image",
+          source: "Src",
+          imageUrl: "http://cdn.example.com/photo.jpg",
+          savedAt: 2,
+        },
+      ],
+    };
+    const parsed = parseExportFile(JSON.stringify(raw));
+    expect(parsed.error).toBeUndefined();
+    expect(parsed.bundle!.savedArticles[0].imageUrl).toBe("https://cdn.example.com/photo.jpg");
+    expect(parsed.bundle!.savedArticles[1].imageUrl).toBeUndefined();
+  });
+
   it("rejects oversized files", () => {
     expect(parseExportFile("{" + " ".repeat(MAX_EXPORT_BYTES)).error).toBe("invalid_data");
   });

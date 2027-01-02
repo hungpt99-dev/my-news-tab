@@ -15,7 +15,7 @@ interface Props {
 }
 
 export function NewsFeed({ feed, onEdit, onDelete, refreshToken = 0 }: Props) {
-  const { t, language, region, newsLanguages } = useI18n();
+  const { t, language, region, newsLanguages, loadImages = true, richPreviews = false } = useI18n();
   const state = useFeed({
     query: feed.query,
     language: feed.language,
@@ -23,6 +23,9 @@ export function NewsFeed({ feed, onEdit, onDelete, refreshToken = 0 }: Props) {
     newsLanguages,
     keywords: feed.keywords,
     timeRange: feed.timeRange,
+    topicId: feed.topicId,
+    richPreviews: Boolean(richPreviews && loadImages),
+    loadImages,
     refreshToken,
   });
   const locale = intlLocale(language, region);
@@ -112,6 +115,7 @@ export function NewsFeed({ feed, onEdit, onDelete, refreshToken = 0 }: Props) {
           actions={actions}
           lead
           storyLimit={7}
+          loadImages={loadImages}
         />
       </>
     );

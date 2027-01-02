@@ -1,5 +1,6 @@
 import type { Article } from "../types/news";
 import { stripHtml } from "../utils/html";
+import { isTinyImageDimension, normalizeHttpsImageUrl } from "../utils/image";
 import { isHttpUrl } from "../utils/url";
 
 /** Parse an RFC-822 / ISO date to ISO or empty string. */
@@ -18,6 +19,74 @@ function textOf(item: Element, selectors: string[]): string {
     if (text) return text;
   }
   return "";
+}
+
+function rawHtmlOf(item: Element): string {
+  for (const name of ["description", "summary", "content:encoded", "content"]) {
+    for (const el of Array.from(item.getElementsByTagName(name))) {
+      const ns = el.namespaceURI ?? "";
+      if (ns.includes("search.yahoo.com/mrss") || ns.includes("rss/1.0/modules/content")) {
+        // content:encoded is allowed; media:content is not HTML.
+        if (name !== "content:encoded") continue;
+      }
+      const text = el.textContent?.trim();
+      if (text) return text;
+    }
+  }
+  return "";
+}
+
+function attr(tag: string, name: string): string | undefined {
+  const match = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag);
+  return match?.[1] ?? match?.[2] ?? match?.[3];
+}
+
+/** First usable <img> in a description/content HTML fragment. */
+export function firstImageInHtml(html: string): string | undefined {
+  if (!html) return undefined;
+  const imgTags = html.match(/<img\b[^>]*>/gi) ?? [];
+  for (const tag of imgTags) {
+    if (isTinyImageDimension(attr(tag, "width"), attr(tag, "height"))) continue;
+    const url = normalizeHttpsImageUrl(attr(tag, "src"));
+    if (url) return url;
+  }
+  return undefined;
+}
+
+/** Find the lead image from media:content, media:thumbnail, enclosure or embedded HTML. */
+export function imageFromItem(item: Element): string | undefined {
+  for (const name of ["media:content", "media:thumbnail"]) {
+    for (const el of Array.from(item.getElementsByTagName(name))) {
+      const medium = el.getAttribute("medium")?.toLowerCase();
+      const type = el.getAttribute("type")?.toLowerCase();
+      if (medium && medium !== "image") continue;
+      if (type && !type.startsWith("image/")) continue;
+      if (isTinyImageDimension(el.getAttribute("width"), el.getAttribute("height"))) continue;
+      const url = normalizeHttpsImageUrl(el.getAttribute("url"));
+      if (url) return url;
+    }
+  }
+
+  for (const el of Array.from(item.getElementsByTagName("enclosure"))) {
+    const type = el.getAttribute("type")?.toLowerCase() ?? "";
+    const rawUrl = el.getAttribute("url") ?? "";
+    const looksImage = type.startsWith("image/") || (!type && /\.(?:jpe?g|png|webp|gif|avif)(?:\?|$)/i.test(rawUrl));
+    if (!looksImage) continue;
+    if (isTinyImageDimension(el.getAttribute("width"), el.getAttribute("height"))) continue;
+    const url = normalizeHttpsImageUrl(rawUrl);
+    if (url) return url;
+  }
+
+  // Atom enclosures: <link rel="enclosure" type="image/jpeg" href="...">
+  for (const el of Array.from(item.getElementsByTagName("link"))) {
+    if (el.getAttribute("rel") !== "enclosure") continue;
+    const type = el.getAttribute("type")?.toLowerCase() ?? "";
+    if (type && !type.startsWith("image/")) continue;
+    const url = normalizeHttpsImageUrl(el.getAttribute("href"));
+    if (url) return url;
+  }
+
+  return firstImageInHtml(rawHtmlOf(item));
 }
 
 function linkOf(item: Element): string {
@@ -49,17 +118,17 @@ export function parseFeedXml(xml: string, fallbackSource: string): Article[] {
     const url = linkOf(item).trim();
     if (!isHttpUrl(url)) continue;
     const source = stripHtml(textOf(item, ["source"])) || fallbackSource;
-    const publishedAt = toIsoDate(
-      textOf(item, ["pubDate", "published", "updated", "dc\\:date"]),
-    );
-    const descriptionRaw = textOf(item, ["description", "summary", "content"]);
+    const publishedAt = toIsoDate(textOf(item, ["pubDate", "published", "updated", "dc\\:date"]));
+    const descriptionRaw = rawHtmlOf(item);
     const description = stripHtml(descriptionRaw) || undefined;
+    const imageUrl = imageFromItem(item);
     out.push({
       title,
       url,
       source,
       publishedAt,
       ...(description ? { description } : {}),
+      ...(imageUrl ? { imageUrl } : {}),
     });
   }
   return out;

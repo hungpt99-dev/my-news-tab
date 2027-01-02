@@ -55,7 +55,7 @@ function AnswerText({ text, onCite }: { text: string; onCite: (n: number) => voi
 }
 
 export function SearchPanel({ onViewFeed, onOpenSettings }: Props) {
-  const { t, language, region, newsLanguages } = useI18n();
+  const { t, language, region, newsLanguages, loadImages = true } = useI18n();
   const { settings, ready } = useAIContext();
   const feeds = useTopicFeeds();
   const [query, setQuery] = useState("");
@@ -271,6 +271,7 @@ export function SearchPanel({ onViewFeed, onOpenSettings }: Props) {
                 widgetId="search"
                 numbered={outcome.mode === "ai"}
                 reveal={reveal}
+                loadImages={loadImages}
               />
             </>
           ) : (

@@ -9,7 +9,7 @@ interface Props {
 }
 
 export function SavedView({ onGoFeed }: Props) {
-  const { t } = useI18n();
+  const { t, loadImages } = useI18n();
   const items = useSavedArticles();
   const readIds = useReadIds();
   const summaries = useSummaries();
@@ -44,6 +44,7 @@ export function SavedView({ onGoFeed }: Props) {
               url: a.url,
               source: a.source,
               publishedAt: new Date(a.savedAt).toISOString(),
+              ...(a.imageUrl ? { imageUrl: a.imageUrl } : {}),
             };
             return (
               <li key={a.id}>
@@ -57,6 +58,7 @@ export function SavedView({ onGoFeed }: Props) {
                     /* already saved */
                   }}
                   onUnsave={unsaveArticle}
+                  loadImages={loadImages}
                 />
               </li>
             );

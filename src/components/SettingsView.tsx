@@ -97,6 +97,7 @@ export function SettingsView({
   const [pendingImport, setPendingImport] = useState<ExportBundle | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [cacheVersion, setCacheVersion] = useState(0);
+  const [richPreviewError, setRichPreviewError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -465,6 +466,55 @@ export function SettingsView({
             ))}
           </select>
         </div>
+      </section>
+
+      {/* ---- Images ---- */}
+      <section className="settings-card" id="images">
+        <h2>{t("settings.imagesTitle")}</h2>
+        <p className="widget-muted">{t("settings.imagesDescription")}</p>
+        <label className="settings-row settings-toggle">
+          <span>
+            <span className="settings-row-label">{t("settings.loadImages")}</span>
+            <span className="widget-muted settings-row-help">{t("settings.loadImagesDescription")}</span>
+          </span>
+          <input
+            type="checkbox"
+            checked={prefs.loadImages}
+            onChange={(e) => onUpdatePrefs({ loadImages: e.target.checked })}
+          />
+        </label>
+        <label className="settings-row settings-toggle">
+          <span>
+            <span className="settings-row-label">{t("settings.richPreviews")}</span>
+            <span className="widget-muted settings-row-help">{t("settings.richPreviewsDescription")}</span>
+          </span>
+          <input
+            type="checkbox"
+            checked={prefs.richPreviews}
+            onChange={(e) => {
+              const enabled = e.target.checked;
+              if (!enabled) {
+                setRichPreviewError(null);
+                onUpdatePrefs({ richPreviews: false });
+                return;
+              }
+              void requestOriginPermission(["https://*/*"]).then((granted) => {
+                if (granted) {
+                  setRichPreviewError(null);
+                  onUpdatePrefs({ richPreviews: true });
+                } else {
+                  setRichPreviewError(t("settings.richPreviewsPermission"));
+                  onUpdatePrefs({ richPreviews: false });
+                }
+              });
+            }}
+          />
+        </label>
+        {richPreviewError && (
+          <p className="form-error" role="alert">
+            {richPreviewError}
+          </p>
+        )}
       </section>
 
       {/* ---- Background ---- */}

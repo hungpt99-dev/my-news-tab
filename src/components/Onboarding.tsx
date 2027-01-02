@@ -19,7 +19,7 @@ import { SkeletonCards } from "./SkeletonCards";
 export interface OnboardingChoice {
   language: Language;
   region: string;
-  topics: { title: string; query: string }[];
+  topics: { title: string; query: string; topicId?: string }[];
 }
 
 interface Props {
@@ -66,11 +66,15 @@ export function Onboarding({ initialLanguage, initialRegion, onComplete }: Props
     // Optional: ask for this region's direct publisher feeds without blocking
     // onboarding. Denial still leaves Google News RSS (the default host permission) working.
     void requestOriginPermission(packOriginsForRegion(region));
-    const topics: { title: string; query: string }[] = [];
+    const topics: { title: string; query: string; topicId?: string }[] = [];
     for (const id of selected) {
       const topic = TOPICS.find((x) => x.id === id);
       if (!topic) continue;
-      topics.push({ title: topicT(`topic.${topic.id}` as TranslationKey), query: topicQuery(topic, language) });
+      topics.push({
+        title: topicT(`topic.${topic.id}` as TranslationKey),
+        query: topicQuery(topic, language),
+        topicId: topic.id,
+      });
     }
     for (const title of customTopics) topics.push({ title, query: title });
     onComplete({ language, region, topics });

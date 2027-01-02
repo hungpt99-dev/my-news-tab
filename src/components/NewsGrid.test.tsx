@@ -54,4 +54,28 @@ describe("topic grid", () => {
     expect(container.querySelector(".article-image-placeholder")?.textContent).toBe("E");
     expect(container.querySelector(".article-media")?.getAttribute("href")).toBe(article.url);
   });
+
+  it("honors loadImages=false and falls back when an image fails", () => {
+    replaceReaderStores({ readIds: [], savedItems: [], summaries: {}, topicFeeds: [], filters: {} });
+    const article = { ...makeArticles(1)[0], imageUrl: "https://cdn.example.com/photo.jpg" };
+    const props = {
+      article,
+      read: false,
+      saved: false,
+      onRead: () => undefined,
+      onSave: () => undefined,
+      onUnsave: () => undefined,
+    };
+    const { container, rerender } = render(wrap(<ArticleCard {...props} loadImages={false} />));
+    expect(container.querySelector(".article-image img")).toBeNull();
+    expect(container.querySelector(".article-image-placeholder")?.textContent).toBe("E");
+
+    rerender(wrap(<ArticleCard {...props} />));
+    const img = container.querySelector(".article-image img") as HTMLImageElement;
+    expect(img.getAttribute("loading")).toBe("lazy");
+    expect(img.getAttribute("referrerpolicy")).toBe("no-referrer");
+    fireEvent.error(img);
+    expect(container.querySelector(".article-image img")).toBeNull();
+    expect(container.querySelector(".article-image-placeholder")?.textContent).toBe("E");
+  });
 });

@@ -22,6 +22,8 @@ export type TimeRange = "day" | "week" | "month" | "any";
 export interface TopicFeed {
   id: string;
   title: string;
+  /** Preset topic id when created from onboarding (uses publisher category feeds). */
+  topicId?: string;
   /** Empty string = top stories for the region. */
   query: string;
   language: ContentLanguage;

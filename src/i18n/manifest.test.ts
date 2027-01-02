@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { allFeedOrigins } from "../sources/packs";
 
 const root = process.cwd();
 const manifest = JSON.parse(readFileSync(join(root, "public/manifest.json"), "utf8")) as {
@@ -31,18 +32,27 @@ describe("manifest and _locales", () => {
     expect(manifest.default_locale).toBe("en");
   });
 
-  it("requests the narrowest host permissions and keeps providers/packs optional", () => {
+  it("keeps required permissions narrow and declares publisher feeds and preview access as optional", () => {
     expect(manifest.permissions).toEqual(["storage"]);
     expect(manifest.host_permissions).toEqual(["https://news.google.com/*"]);
-    expect(manifest.optional_host_permissions).toEqual(expect.arrayContaining([
-      "https://generativelanguage.googleapis.com/*",
-      "https://api.openai.com/*",
-      "https://openrouter.ai/*",
-      "https://vnexpress.net/*",
-      "https://tuoitre.vn/*",
-      "https://dantri.com.vn/*",
-    ]));
-    expect(manifest.optional_host_permissions).not.toContain("https://*/*");
+    expect(manifest.optional_host_permissions).toEqual(
+      expect.arrayContaining([
+        "https://generativelanguage.googleapis.com/*",
+        "https://api.openai.com/*",
+        "https://openrouter.ai/*",
+        "https://vnexpress.net/*",
+        "https://tuoitre.vn/*",
+        "https://dantri.com.vn/*",
+      ]),
+    );
+    // Every configured publisher feed host must be declared for optional user-click requests.
+    for (const origin of allFeedOrigins()) {
+      expect(manifest.optional_host_permissions).toContain(origin);
+    }
+    // Rich previews request all-sites access only as an optional permission when enabled.
+    expect(manifest.optional_host_permissions).toContain("https://*/*");
+    expect(manifest.permissions).not.toContain("https://*/*");
+    expect(manifest.host_permissions).not.toContain("https://*/*");
     const serialized = JSON.stringify(manifest);
     expect(serialized).not.toContain("workers.dev");
     expect(serialized).not.toContain("open-meteo");

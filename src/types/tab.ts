@@ -8,6 +8,7 @@ export interface SavedArticle {
   url: string;
   source: string;
   summary?: string;
+  imageUrl?: string;
   savedAt: number;
 }
 

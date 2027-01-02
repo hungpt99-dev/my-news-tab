@@ -1,7 +1,14 @@
 import { vi } from "vitest";
 
 export function rssXml(
-  items: { title: string; link?: string; source?: string; description?: string; pubDate?: string }[],
+  items: {
+    title: string;
+    link?: string;
+    source?: string;
+    description?: string;
+    pubDate?: string;
+    image?: string;
+  }[],
 ): string {
   const rows = items
     .map(
@@ -11,6 +18,7 @@ export function rssXml(
   ${it.source ? `<source>${it.source}</source>` : ""}
   ${it.description ? `<description>${it.description}</description>` : ""}
   ${it.pubDate ? `<pubDate>${it.pubDate}</pubDate>` : ""}
+  ${it.image ? `<enclosure url="${it.image}" type="image/jpeg"/>` : ""}
 </item>`,
     )
     .join("\n");

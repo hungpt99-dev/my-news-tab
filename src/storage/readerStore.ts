@@ -12,6 +12,8 @@ import type {
 } from "../types/tab";
 import type { Article } from "../types/news";
 import { articleId } from "../utils/articleId";
+import { normalizeHttpsImageUrl } from "../utils/image";
+import { findTopic } from "../sources/types";
 import { loadJSON, saveJSON } from "./tabStorage";
 
 /**
@@ -81,7 +83,20 @@ function readIdsStore(): ReadArticlesStore {
 
 function savedStore(): SavedArticlesStore {
   const s = loadStore<SavedArticlesStore>("savedArticles", { v: 1, items: [] });
-  return { v: 1, items: Array.isArray(s.items) ? s.items.filter((x) => x && typeof x.id === "string") : [] };
+  if (!Array.isArray(s.items)) return { v: 1, items: [] };
+  const items: SavedArticle[] = [];
+  for (const raw of s.items) {
+    if (!raw || typeof raw.id !== "string") continue;
+    const imageUrl = normalizeHttpsImageUrl(raw.imageUrl);
+    if (imageUrl) {
+      items.push({ ...raw, imageUrl });
+    } else {
+      const copy = { ...raw };
+      delete copy.imageUrl;
+      items.push(copy);
+    }
+  }
+  return { v: 1, items };
 }
 
 function summariesStore(): ArticleSummariesStore {
@@ -121,6 +136,8 @@ export function sanitizeTopicFeed(raw: unknown): TopicFeed | null {
     if (typeof obj.timeRange !== "string" || !(VALID_RANGES as readonly string[]).includes(obj.timeRange)) return null;
     timeRange = obj.timeRange as TopicFeed["timeRange"];
   }
+  const topicId =
+    typeof obj.topicId === "string" && findTopic(obj.topicId) ? obj.topicId : undefined;
   return {
     id: obj.id,
     title: title || query,
@@ -128,6 +145,7 @@ export function sanitizeTopicFeed(raw: unknown): TopicFeed | null {
     language,
     region: regionRaw,
     createdAt,
+    ...(topicId ? { topicId } : {}),
     ...(keywords ? { keywords } : {}),
     ...(timeRange ? { timeRange } : {}),
   };
@@ -205,12 +223,14 @@ export function markAllRead(ids: string[]): void {
 export function saveArticle(article: Article, summary?: string): void {
   const id = articleId(article);
   if (savedItems.some((s) => s.id === id)) return;
+  const imageUrl = normalizeHttpsImageUrl(article.imageUrl);
   const item: SavedArticle = {
     id,
     title: article.title,
     url: article.url,
     source: article.source,
     summary,
+    ...(imageUrl ? { imageUrl } : {}),
     savedAt: Date.now(),
   };
   savedItems = [item, ...savedItems];

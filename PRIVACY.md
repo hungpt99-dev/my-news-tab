@@ -28,12 +28,27 @@ The Extension has no backend. Requests go directly from your browser to third pa
 
 1. **News feeds** — to show news, the Extension fetches public RSS feeds directly:
    - **Google News RSS** (`news.google.com/rss`) for top stories, topics and search.
-   - **Regional publisher feeds** from the selected region's source pack (e.g. VnExpress,
-     Tuổi Trẻ, Dân Trí, Thanh Niên, Tiền Phong, VietnamNet for Vietnam), only when you
-     have granted that optional host permission.
+   - **Regional publisher feeds** from the selected region's source pack and the
+     preset topic's publisher category feeds (e.g. VnExpress, Tuổi Trẻ, Dân Trí, Thanh
+     Niên, Tiền Phong, VietnamNet for Vietnam), only when you have granted that
+     optional host permission.
    Each provider receives your IP address and the request URL/query, as with any web
    request.
-2. **Your chosen AI provider** — only when you configure a key or Chrome's built-in AI
+2. **Article images** — when **Load images** is on (the default), article card images
+   are loaded directly from the publisher's image host or CDN (e.g. `lh3.googleusercontent.com`,
+   `*.ismcdn.jp`, publisher CDNs). **Those image hosts can see your IP address**, user
+   agent, and the referring page URL, even though the Extension sends
+   `referrerpolicy="no-referrer"` where supported. Turning **Load images** off shows
+   colored placeholders instead and makes no image requests. Broken or missing images
+   also fall back to a local placeholder without retrying another host.
+3. **Rich previews (off by default)** — if you enable **Rich previews**, the Extension
+   fetches the article page itself to read its `og:image` metadata. This requires an
+   optional host permission for article sites, requested only when you turn the setting
+   on. The article site then receives your IP address and a request for that page.
+   Google News redirect links are skipped because their redirect/consent behavior is
+   not reliable; previews only read direct publisher article URLs. A local cache stores
+   discovered image URLs for up to 24 hours.
+4. **Your chosen AI provider** — only when you configure a key or Chrome's built-in AI
    is available:
    - **Google Gemini** (`generativelanguage.googleapis.com`)
    - **OpenAI** (`api.openai.com`)
@@ -56,9 +71,12 @@ The Extension has no backend. Requests go directly from your browser to third pa
 - No browsing history, no tracking across sites, no advertising identifiers.
 - No analytics SDKs or telemetry.
 - No API keys in logs, exports or imports.
-- No broad "all sites" permission is requested: install permissions are `storage` and
-  `https://news.google.com/*`; provider and publisher-feed origins are optional and
-  requested only when needed.
+- Install permissions are only `storage` and `https://news.google.com/*`. AI provider
+  and publisher-feed origins are optional and requested from a user click for the
+  selected region. A broad `https://*/*` optional permission exists only so the
+  off-by-default **Rich previews** setting can read `og:image` from arbitrary article
+  sites; it is never requested unless you enable that setting, and denying it leaves
+  the feature off.
 
 ## Third-party terms
 

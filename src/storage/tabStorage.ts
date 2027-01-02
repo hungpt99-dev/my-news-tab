@@ -130,10 +130,11 @@ export function isFresh(fetchedAt: number, ttl = CACHE_TTL_MS): boolean {
   return Date.now() - fetchedAt < ttl;
 }
 
-/** Remove every `mynews.cache.*` entry. */
+/** Remove every `mynews.cache.*` entry and the og:image preview cache. */
 export function clearAllCaches(): void {
   try {
     cacheKeys().forEach((k) => localStorage.removeItem(k));
+    localStorage.removeItem(NS + "ogImageCache.v1");
   } catch {
     /* ignore */
   }

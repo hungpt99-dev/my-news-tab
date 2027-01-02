@@ -57,6 +57,21 @@
   align-items: flex-start;
 }
 
+.settings-toggle {
+  cursor: pointer;
+}
+
+.settings-toggle > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.settings-row-help {
+  display: block;
+}
+
 .settings-input,
 .settings-select {
   min-width: 180px;

@@ -103,6 +103,7 @@ export default function App() {
           id: crypto.randomUUID(),
           title: topic.title,
           query: topic.query,
+          ...(topic.topicId ? { topicId: topic.topicId } : {}),
           language: choice.language,
           region: choice.region,
           createdAt: now + i,
@@ -183,10 +184,12 @@ export default function App() {
       language: prefs.language,
       region: prefs.region,
       newsLanguages: prefs.newsLanguages,
+      loadImages: prefs.loadImages,
+      richPreviews: prefs.richPreviews,
       setLanguage: (language: Language) => updatePrefs({ language }),
       t,
     }),
-    [prefs.language, prefs.region, prefs.newsLanguages, t, updatePrefs],
+    [prefs.language, prefs.region, prefs.newsLanguages, prefs.loadImages, prefs.richPreviews, t, updatePrefs],
   );
   const aiValue = useMemo(
     () => ({ settings: aiSettings, ready: aiReady, setSettings: setAiSettings }),

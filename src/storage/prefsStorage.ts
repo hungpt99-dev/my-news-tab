@@ -26,6 +26,10 @@ export interface Prefs {
   timeZone: string;
   /** False until onboarding (language, region, topics) is completed. */
   onboarded: boolean;
+  /** Show remote article images; off shows colored placeholders. */
+  loadImages: boolean;
+  /** Opt-in og:image previews from article pages (requests optional host permission). */
+  richPreviews: boolean;
 }
 
 /** Default content languages: [UI language, region pack language], deduped, capped at 3. */
@@ -47,6 +51,8 @@ export function defaultPrefs(): Prefs {
     hour12: true,
     timeZone: "auto",
     onboarded: false,
+    loadImages: true,
+    richPreviews: false,
   };
 }
 
@@ -84,6 +90,8 @@ export function sanitizePrefs(raw: unknown): Prefs {
     hour12: typeof obj.hour12 === "boolean" ? obj.hour12 : base.hour12,
     timeZone: typeof obj.timeZone === "string" && obj.timeZone.trim() ? obj.timeZone : base.timeZone,
     onboarded: typeof obj.onboarded === "boolean" ? obj.onboarded : base.onboarded,
+    loadImages: typeof obj.loadImages === "boolean" ? obj.loadImages : base.loadImages,
+    richPreviews: typeof obj.richPreviews === "boolean" ? obj.richPreviews : base.richPreviews,
   };
 }
 

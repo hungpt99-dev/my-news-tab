@@ -42,8 +42,8 @@ describe("Onboarding", () => {
       language: "en",
       region: "US",
       topics: [
-        { title: "World", query: "world news" },
-        { title: "Technology", query: "technology" },
+        { title: "World", query: "world news", topicId: "world" },
+        { title: "Technology", query: "technology", topicId: "technology" },
       ],
     }));
   });
@@ -59,8 +59,8 @@ describe("Onboarding", () => {
       language: "vi",
       region: "US",
       topics: [
-        { title: "Thế giới", query: "tin thế giới" },
-        { title: "Công nghệ", query: "công nghệ" },
+        { title: "Thế giới", query: "tin thế giới", topicId: "world" },
+        { title: "Công nghệ", query: "công nghệ", topicId: "technology" },
       ],
     }));
   });
