@@ -28,9 +28,9 @@ export function NewsFeed({ feed, onEdit, onDelete, refreshToken = 0 }: Props) {
   } else if (state.status === "error") {
     body = (
       <div className="widget-error banner" role="alert">
-        <p>{state.message}</p>
-        <button className="retry-btn" onClick={state.retry}>
-          Retry
+        <p>{t("feed.loadError")}</p>
+        <button className="retry-btn" onClick={state.refresh}>
+          {t("feed.retry")}
         </button>
       </div>
     );

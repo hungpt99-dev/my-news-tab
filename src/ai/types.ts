@@ -64,4 +64,8 @@ export interface AIProvider {
   testKey(config: ProviderConfig, signal?: AbortSignal, language?: Language): Promise<void>;
 }
 
+export interface KeyedAIProvider extends AIProvider {
+  readonly id: KeyedProviderId;
+}
+
 export const DEFAULT_TIMEOUT_MS = 30_000;
