@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import type { ApiKeys } from "../storage/apiKeyStorage";
-import type { FontScale, Prefs } from "../storage/prefsStorage";
-import { CACHE_TTL_MS, cacheStats, clearAllCaches } from "../storage/tabStorage";
-import { VIETNAMESE_FEEDS, VIETNAMESE_PRIORITY } from "../services/fetchers/vietnamese";
+import { useAIContext } from "../ai/AIContext";
+import { testProviderConnection } from "../ai/complete";
+import { requestOriginPermission } from "../ai/http";
+import { ALL_PROVIDERS, getProvider } from "../ai/providers";
 import {
   clearApiKey,
   loadAISettings,
@@ -17,6 +17,7 @@ import {
   SUPPORTED_LANGUAGES,
   useI18n,
   type Language,
+  type Translate,
   type TranslationKey,
 } from "../i18n";
 import {
@@ -29,6 +30,7 @@ import {
   type ImportErrorCode,
 } from "../services/dataTransfer";
 import type { FontScale, Prefs } from "../storage/prefsStorage";
+import { packOriginsForRegion } from "../sources/packs";
 import { CACHE_TTL_MS, cacheStats, clearAllCaches } from "../storage/tabStorage";
 
 interface Props {
@@ -36,10 +38,10 @@ interface Props {
   onUpdatePrefs: (patch: Partial<Prefs>) => void;
 }
 
-const FONT_SCALES: { value: FontScale; label: string }[] = [
-  { value: "small", label: "Small" },
-  { value: "medium", label: "Medium" },
-  { value: "large", label: "Large" },
+const FONT_SCALES: { value: FontScale; labelKey: TranslationKey }[] = [
+  { value: "small", labelKey: "font.small" },
+  { value: "medium", labelKey: "font.medium" },
+  { value: "large", labelKey: "font.large" },
 ];
 
 const FALLBACK_ZONES = [
@@ -61,10 +63,24 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export function SettingsView({ apiKeys, prefs, prefillName, onSaveKeys, onUpdatePrefs }: Props) {
-  const [name, setName] = useState(prefillName ?? "");
-  const [value, setValue] = useState("");
-  const [importError, setImportError] = useState("");
+function errorText(err: unknown, t: Translate): string {
+  const code = err instanceof AIError ? err.code : "unknown";
+  return t(`ai.error.${code}` as TranslationKey);
+}
+
+export function SettingsView({ prefs, onUpdatePrefs }: Props) {
+  const { t, language } = useI18n();
+  const { settings, setSettings } = useAIContext();
+
+  const [providerId, setProviderId] = useState<AIProviderId>(settings.provider);
+  const [model, setModel] = useState(() => settings.models[settings.provider] ?? "");
+  const [apiKeyInput, setApiKeyInput] = useState("");
+  const [saveStatus, setSaveStatus] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [chromeAvailable, setChromeAvailable] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
   const [pendingImport, setPendingImport] = useState<ExportBundle | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [cacheVersion, setCacheVersion] = useState(0);
@@ -207,10 +223,157 @@ export function SettingsView({ apiKeys, prefs, prefillName, onSaveKeys, onUpdate
         </div>
       </div>
 
-      <section className="settings-card" id="general">
-        <h2>General</h2>
+      {/* ---- Language & region ---- */}
+      <section className="settings-card" id="language-region">
+        <h2>{t("settings.languageTitle")}</h2>
+        <p className="widget-muted">{t("settings.languageDescription")}</p>
         <div className="settings-row">
-          <span className="settings-row-label">Font size</span>
+          <span className="settings-row-label">{t("settings.languageTitle")}</span>
+          <select
+            className="settings-input settings-select"
+            value={prefs.language}
+            onChange={(e) => onUpdatePrefs({ language: e.target.value as Language })}
+            aria-label={t("settings.languageTitle")}
+          >
+            {SUPPORTED_LANGUAGES.map((lang) => (
+              <option key={lang} value={lang}>
+                {LANGUAGE_LABELS[lang]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <h2>{t("settings.regionTitle")}</h2>
+        <p className="widget-muted">{t("settings.regionDescription")}</p>
+        <div className="settings-row">
+          <span className="settings-row-label">{t("settings.regionTitle")}</span>
+          <select
+            className="settings-input settings-select"
+            value={prefs.region}
+            onChange={(e) => {
+              const region = e.target.value;
+              void requestOriginPermission(packOriginsForRegion(region));
+              onUpdatePrefs({ region });
+            }}
+            aria-label={t("settings.regionTitle")}
+          >
+            {REGIONS.map((r) => (
+              <option key={r.code} value={r.code}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </section>
+
+      {/* ---- AI provider ---- */}
+      <section className="settings-card" id="ai">
+        <h2>{t("settings.aiTitle")}</h2>
+        <p className="widget-muted">{t("settings.aiDescription")}</p>
+        <form className="settings-form ai-form" onSubmit={handleSave}>
+          <label className="field">
+            <span>{t("settings.provider")}</span>
+            <select
+              value={providerId}
+              onChange={(e) => selectProvider(e.target.value as AIProviderId)}
+              aria-label={t("settings.provider")}
+            >
+              {providerOptions.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {t(`settings.provider.${p.id}` as TranslationKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {isKeyed && (
+            <label className="field">
+              <span>{t("settings.model")}</span>
+              <input
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+                placeholder={t("settings.modelPlaceholder", { model: provider.defaultModel })}
+                aria-label={t("settings.model")}
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </label>
+          )}
+
+          {isKeyed && (
+            <label className="field">
+              <span>{t("settings.apiKey")}</span>
+              <input
+                type="password"
+                value={apiKeyInput}
+                onChange={(e) => setApiKeyInput(e.target.value)}
+                placeholder={hasStoredKey ? t("settings.apiKeySaved") : t("settings.apiKeyPlaceholder")}
+                aria-label={t("settings.apiKey")}
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </label>
+          )}
+
+          {providerId === "chrome" && !chromeAvailable && (
+            <p className="form-error" role="alert">
+              {t("settings.chromeUnavailable")}
+            </p>
+          )}
+
+          <div className="settings-actions ai-actions">
+            <button className="btn-primary" type="submit">
+              {t("settings.save")}
+            </button>
+            <button
+              className="btn-ghost"
+              type="button"
+              onClick={handleTest}
+              disabled={testing || (providerId === "chrome" && !chromeAvailable)}
+            >
+              {testing ? t("settings.testing") : t("settings.testKey")}
+            </button>
+            {isKeyed && hasStoredKey && (
+              <button className="btn-danger" type="button" onClick={handleRemoveKey}>
+                {t("settings.removeKey")}
+              </button>
+            )}
+          </div>
+          {saveStatus && (
+            <p className="settings-status" role="status">
+              {saveStatus}
+            </p>
+          )}
+          {saveError && (
+            <p className="form-error" role="alert">
+              {saveError}
+            </p>
+          )}
+          {testResult && (
+            <p className={testResult.ok ? "settings-status ok" : "form-error"} role={testResult.ok ? "status" : "alert"}>
+              {testResult.message}
+            </p>
+          )}
+          <p className="widget-muted settings-key-help">{t("settings.keyHelp")}</p>
+        </form>
+
+        <div className="ai-help">
+          <h3>{t("settings.helpTitle")}</h3>
+          <p>{t(`settings.help.${providerId}` as TranslationKey)}</p>
+          {provider.keyUrl && (
+            <p>
+              <a href={provider.keyUrl} target="_blank" rel="noreferrer">
+                {t("settings.keyLink")} ↗
+              </a>
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* ---- General display prefs ---- */}
+      <section className="settings-card" id="general">
+        <h2>{t("settings.generalTitle")}</h2>
+        <div className="settings-row">
+          <span className="settings-row-label">{t("settings.fontSize")}</span>
           <div className="settings-segment">
             {FONT_SCALES.map((s) => (
               <button
@@ -219,13 +382,13 @@ export function SettingsView({ apiKeys, prefs, prefillName, onSaveKeys, onUpdate
                 onClick={() => onUpdatePrefs({ fontScale: s.value })}
                 type="button"
               >
-                {s.label}
+                {t(s.labelKey)}
               </button>
             ))}
           </div>
         </div>
         <div className="settings-row">
-          <span className="settings-row-label">Time format</span>
+          <span className="settings-row-label">{t("settings.timeFormat")}</span>
           <div className="settings-segment">
             <button
               type="button"
@@ -244,13 +407,13 @@ export function SettingsView({ apiKeys, prefs, prefillName, onSaveKeys, onUpdate
           </div>
         </div>
         <div className="settings-row">
-          <span className="settings-row-label">Time zone</span>
+          <span className="settings-row-label">{t("settings.timeZone")}</span>
           <select
             className="settings-input settings-select"
             value={prefs.timeZone}
             onChange={(e) => onUpdatePrefs({ timeZone: e.target.value })}
           >
-            <option value="auto">Auto (local)</option>
+            <option value="auto">{t("settings.auto")}</option>
             {timeZones.map((tz) => (
               <option key={tz} value={tz}>
                 {tz.replace(/_/g, " ")}

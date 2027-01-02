@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "My News Tab",
+    "description": "Extension name"
+  },
+  "appDescription": {
+    "message": "Backend-free, multilingual AI news tab with cited news search",
+    "description": "Extension description"
+  }
+}

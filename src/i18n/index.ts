@@ -91,12 +91,14 @@ export function translate(language: Language, key: TranslationKey, vars?: Record
 
 export interface I18nValue {
   language: Language;
+  region: string;
   setLanguage?: (language: Language) => void;
   t: Translate;
 }
 
 export const I18nContext = createContext<I18nValue>({
   language: "en",
+  region: "US",
   t: (key, vars) => translate("en", key, vars),
 });
 

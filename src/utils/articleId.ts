@@ -1,10 +1,6 @@
-import type { NewsArticle } from "../types/widget";
+import type { Article } from "../types/news";
 
-export function articleId(a: { url?: string; source?: string; title: string }): string {
+export function articleId(a: Pick<Article, "url" | "source" | "title">): string {
   if (a.url && a.url !== "#") return a.url;
   return `${a.source ?? ""}:${a.title}`;
-}
-
-export function toArticle(a: NewsArticle): { id: string; title: string; url: string; source: string; publishedAt: string } {
-  return { id: articleId(a), title: a.title, url: a.url, source: a.source, publishedAt: a.publishedAt };
 }

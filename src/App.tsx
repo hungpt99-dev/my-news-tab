@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AIContext } from "./ai/AIContext";
 import { getProvider } from "./ai/providers";
 import { DEFAULT_AI_SETTINGS, loadAISettings, type AISettings } from "./ai/settings";
+import { requestOriginPermission } from "./ai/http";
 import type { KeyedProviderId } from "./ai/types";
 import { FeedView } from "./components/FeedView";
 import { Onboarding, type OnboardingChoice } from "./components/Onboarding";
@@ -13,6 +14,7 @@ import { TopicsView } from "./components/TopicsView";
 import { TopBar } from "./components/TopBar";
 import { I18nContext, createTranslator, type Language } from "./i18n";
 import { randomBackground } from "./services/backgrounds";
+import { packOriginsForRegion } from "./sources/packs";
 import {
   loadBackgroundImage,
   loadPrefs,
@@ -167,79 +169,77 @@ export default function App() {
     });
   }, []);
 
+  const t = useMemo(() => createTranslator(prefs.language), [prefs.language]);
+  const i18nValue = useMemo(
+    () => ({
+      language: prefs.language,
+      region: prefs.region,
+      setLanguage: (language: Language) => updatePrefs({ language }),
+      t,
+    }),
+    [prefs.language, prefs.region, t, updatePrefs],
+  );
+  const aiValue = useMemo(
+    () => ({ settings: aiSettings, ready: aiReady, setSettings: setAiSettings }),
+    [aiSettings, aiReady],
+  );
+
   return (
-    <div className="app-shell">
-      <Sidebar
-        active={view}
-        onSelect={(next) => {
-          if (next !== "settings") setSettingsPrefill(undefined);
-          setView(next);
-        }}
-      />
-      <div className="app-main">
-        <TopBar
-          search={searchQuery}
-          onSearch={setSearchQuery}
-          onNewTopic={openNewTopic}
-          onRefreshAll={refreshAll}
-        />
-        <div className="app-content">
-          {searchQuery.trim() ? (
-            <SearchView query={searchQuery} onClear={() => setSearchQuery("")} />
-          ) : view === "saved" ? (
-            <SavedView onGoFeed={() => setView("feed")} />
-          ) : view === "topics" ? (
-            <TopicsView
-              apiKeys={apiKeys}
-              onNewTopic={openNewTopic}
-              onEdit={openEditTopic}
-              onDelete={handleRemoveTopic}
-              refreshToken={refreshToken}
-            />
-          ) : view === "settings" ? (
-            <SettingsView
-              apiKeys={apiKeys}
-              prefs={prefs}
-              prefillName={settingsPrefill}
-              onSaveKeys={handleSaveKeys}
-              onUpdatePrefs={updatePrefs}
-            />
-          ) : (
-            <>
-              <Dashboard
-                widgets={widgets}
-                apiKeys={apiKeys}
-                parsing={parsing}
-                clockPrefs={{ hour12: prefs.hour12, timeZone: prefs.timeZone }}
-                profileName={getProfile(activeProfile).name}
-                onPrompt={addWidget}
-                onRemove={removeWidget}
-                onMappingResolved={handleMappingResolved}
-                onUpdateParams={updateWidgetParams}
-                onOpenSettings={openSettings}
-                onChangeProfile={() => setPickerOpen(true)}
-                refreshToken={refreshToken}
-                onReorder={reorderWidgets}
+    <I18nContext.Provider value={i18nValue}>
+      <AIContext.Provider value={aiValue}>
+        {!prefs.onboarded ? (
+          <Onboarding
+            initialLanguage={prefs.language}
+            initialRegion={prefs.region}
+            onComplete={handleOnboardingComplete}
+          />
+        ) : (
+          <div className="app-shell">
+            <Sidebar active={view} onSelect={setView} />
+            <div className="app-main">
+              <TopBar
+                language={prefs.language}
+                region={prefs.region}
+                onLanguage={(language) => updatePrefs({ language })}
+                onRegion={(region) => {
+                  void requestOriginPermission(packOriginsForRegion(region));
+                  updatePrefs({ region });
+                }}
+                onNewTopic={openNewTopic}
+                onRefreshAll={refreshAll}
               />
-              {view === "feed" && topicFeeds.length > 0 && (
-                <section className="feed-topics" aria-label="Topic feeds">
-                  <h2 className="section-title">Your topics</h2>
-                  {topicFeeds.map((feed) => (
-                    <NewsFeed
-                      key={feed.id}
-                      feed={feed}
-                      apiKeys={apiKeys}
-                      onEdit={openEditTopic}
-                      onDelete={handleRemoveTopic}
-                      refreshToken={refreshToken}
-                    />
-                  ))}
-                </section>
-              )}
-            </>
-          )}
-        </div>
-      </div>
+              <div className="app-content">
+                {view === "feed" && (
+                  <FeedView
+                    prefs={prefs}
+                    refreshToken={refreshToken}
+                    onNewTopic={openNewTopic}
+                    onEditTopic={openEditTopic}
+                    onDeleteTopic={handleRemoveTopic}
+                  />
+                )}
+                {view === "topics" && (
+                  <TopicsView
+                    onNewTopic={openNewTopic}
+                    onEdit={openEditTopic}
+                    onDelete={handleRemoveTopic}
+                    refreshToken={refreshToken}
+                  />
+                )}
+                {view === "saved" && <SavedView onGoFeed={() => setView("feed")} />}
+                {view === "settings" && <SettingsView prefs={prefs} onUpdatePrefs={updatePrefs} />}
+              </div>
+              <footer className="profile-bar">
+                <button className="profile-bar-btn" type="button" onClick={() => setView("settings")}>
+                  {t("nav.settings")}
+                </button>
+                <button className="profile-bar-btn" type="button" onClick={changeBackground}>
+                  {t("app.changeBackground")}
+                </button>
+              </footer>
+            </div>
+          </div>
+        )}
 
         {topicEditorOpen && (
           <TopicEditor initial={editingTopic} onSave={handleSaveTopic} onClose={closeTopicEditor} />
