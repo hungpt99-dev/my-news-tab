@@ -90,6 +90,12 @@ describe("feed image parsing", () => {
       <content:encoded><![CDATA[<p>Hello <img src="https://cdn.example.com/first.webp" width="640" height="360"></p>]]></content:encoded>
     </item>
     <item>
+      <title>Description text with content image</title>
+      <link>https://example.com/content-image</link>
+      <description>Plain description without an image</description>
+      <content:encoded><![CDATA[<p>Body</p><img src="https://cdn.example.com/body.jpg"/>]]></content:encoded>
+    </item>
+    <item>
       <title>Tracking pixel rejected</title>
       <link>https://example.com/d</link>
       <description><![CDATA[<img src="https://cdn.example.com/pixel.gif" width="1" height="1">]]></description>
@@ -112,6 +118,9 @@ describe("feed image parsing", () => {
     );
     expect(articles.find((a) => a.url === "https://example.com/c")?.imageUrl).toBe(
       "https://cdn.example.com/first.webp",
+    );
+    expect(articles.find((a) => a.url === "https://example.com/content-image")?.imageUrl).toBe(
+      "https://cdn.example.com/body.jpg",
     );
     expect(articles.find((a) => a.url === "https://example.com/d")?.imageUrl).toBeUndefined();
     expect(articles.find((a) => a.url === "https://example.com/e")?.imageUrl).toBeUndefined();

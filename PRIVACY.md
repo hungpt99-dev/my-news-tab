@@ -21,6 +21,8 @@ AI preferences; `localStorage` for reader data):
   `chrome.storage.local` (`ai.keys.v1`). Each key is sent **only to that provider's own
   domain** when you run a search, summarize an article, or press **Test key**. Keys are
   never logged and are excluded from exports and imports.
+- **Uploaded background images**, after local resizing, in IndexedDB
+  (`mynews-backgrounds`). They are never uploaded anywhere.
 
 ## What leaves your browser, and to whom
 

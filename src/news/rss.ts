@@ -21,7 +21,21 @@ function textOf(item: Element, selectors: string[]): string {
   return "";
 }
 
-function rawHtmlOf(item: Element): string {
+/** Some feeds double-escape their CDATA markers; unwrap the literal marker text. */
+function unwrapCdata(text: string): string {
+  let value = text.trim();
+  for (let i = 0; i < 2; i++) {
+    if (value.startsWith("<![CDATA[") && value.endsWith("]]>")) {
+      value = value.slice("<![CDATA[".length, -"]]>".length).trim();
+    } else {
+      break;
+    }
+  }
+  return value;
+}
+
+function htmlFieldsOf(item: Element): string[] {
+  const fields: string[] = [];
   for (const name of ["description", "summary", "content:encoded", "content"]) {
     for (const el of Array.from(item.getElementsByTagName(name))) {
       const ns = el.namespaceURI ?? "";
@@ -30,10 +44,10 @@ function rawHtmlOf(item: Element): string {
         if (name !== "content:encoded") continue;
       }
       const text = el.textContent?.trim();
-      if (text) return text;
+      if (text) fields.push(unwrapCdata(text));
     }
   }
-  return "";
+  return fields;
 }
 
 function attr(tag: string, name: string): string | undefined {
@@ -86,7 +100,11 @@ export function imageFromItem(item: Element): string | undefined {
     if (url) return url;
   }
 
-  return firstImageInHtml(rawHtmlOf(item));
+  for (const html of htmlFieldsOf(item)) {
+    const image = firstImageInHtml(html);
+    if (image) return image;
+  }
+  return undefined;
 }
 
 function linkOf(item: Element): string {
@@ -113,13 +131,13 @@ export function parseFeedXml(xml: string, fallbackSource: string): Article[] {
   const out: Article[] = [];
   for (const item of nodes) {
     const rawTitle = textOf(item, ["title"]);
-    const title = stripHtml(rawTitle);
+    const title = stripHtml(unwrapCdata(rawTitle));
     if (!title) continue;
     const url = linkOf(item).trim();
     if (!isHttpUrl(url)) continue;
-    const source = stripHtml(textOf(item, ["source"])) || fallbackSource;
+    const source = stripHtml(unwrapCdata(textOf(item, ["source"]))) || fallbackSource;
     const publishedAt = toIsoDate(textOf(item, ["pubDate", "published", "updated", "dc\\:date"]));
-    const descriptionRaw = rawHtmlOf(item);
+    const descriptionRaw = htmlFieldsOf(item)[0] ?? "";
     const description = stripHtml(descriptionRaw) || undefined;
     const imageUrl = imageFromItem(item);
     out.push({
