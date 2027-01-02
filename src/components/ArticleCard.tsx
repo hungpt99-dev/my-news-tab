@@ -7,6 +7,7 @@ import { setSummary } from "../storage/readerStore";
 import type { Article } from "../types/news";
 import { articleId } from "../utils/articleId";
 import { formatRelativeDate } from "../utils/formatDate";
+import { Icon } from "./Icon";
 
 interface Props {
   article: Article;
@@ -22,7 +23,17 @@ interface Props {
   highlighted?: boolean;
 }
 
-export function ArticleCard({ article, summary, read, saved, onRead, onSave, onUnsave, number, highlighted = false }: Props) {
+export function ArticleCard({
+  article,
+  summary,
+  read,
+  saved,
+  onRead,
+  onSave,
+  onUnsave,
+  number,
+  highlighted = false,
+}: Props) {
   const { language, region, t } = useI18n();
   const { settings, ready } = useAIContext();
   const [summarizing, setSummarizing] = useState(false);
@@ -58,30 +69,22 @@ export function ArticleCard({ article, summary, read, saved, onRead, onSave, onU
           <span className="article-favicon" aria-hidden>
             {article.source.charAt(0).toUpperCase() || "?"}
           </span>
-          {article.source}
+          <span className="article-source-name">{article.source}</span>
           {when && <span className="article-dot"> · </span>}
           {when && <span className="article-time">{when}</span>}
         </span>
         <button
+          type="button"
           className={`save-btn ${saved ? "saved" : ""}`}
           onClick={() => (saved ? onUnsave(id) : onSave(article))}
           aria-label={saved ? t("article.unsave") : t("article.save")}
           aria-pressed={saved}
           title={saved ? t("article.unsaveTitle") : t("article.saveTitle")}
         >
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <path
-              d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.2L5 21V4.5a1 1 0 0 1 1-1Z"
-              fill={saved ? "currentColor" : "none"}
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={18} />
         </button>
       </div>
       <a href={article.url} target="_blank" rel="noreferrer" className="article-title" onClick={() => onRead(id)}>
-        {!read && <span className="unread-dot" aria-hidden />}
         {article.title}
       </a>
       {summary && <p className="article-summary">{summary}</p>}
@@ -91,7 +94,6 @@ export function ArticleCard({ article, summary, read, saved, onRead, onSave, onU
         </p>
       )}
       <div className="article-row4">
-        <span className="article-tag">#{article.source.toLowerCase().replace(/\s+/g, "")}</span>
         {readingTime && <span className="article-readtime">{t("article.readTime", { minutes: readingTime })}</span>}
         {!summary && (
           <button
@@ -104,7 +106,6 @@ export function ArticleCard({ article, summary, read, saved, onRead, onSave, onU
             {summarizing ? t("article.summarizing") : t("article.summarize")}
           </button>
         )}
-        {!read && <span className="article-unread-label">{t("article.unread")}</span>}
       </div>
     </article>
   );

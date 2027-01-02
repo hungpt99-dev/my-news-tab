@@ -4,6 +4,7 @@ import { getProvider } from "./ai/providers";
 import { DEFAULT_AI_SETTINGS, loadAISettings, type AISettings } from "./ai/settings";
 import { requestOriginPermission } from "./ai/http";
 import type { KeyedProviderId } from "./ai/types";
+import { AppHeader } from "./components/AppHeader";
 import { FeedView } from "./components/FeedView";
 import { Onboarding, type OnboardingChoice } from "./components/Onboarding";
 import { SavedView } from "./components/SavedView";
@@ -11,7 +12,6 @@ import { SettingsView } from "./components/SettingsView";
 import { Sidebar } from "./components/Sidebar";
 import { TopicEditor, type TopicInput } from "./components/TopicEditor";
 import { TopicsView } from "./components/TopicsView";
-import { TopBar } from "./components/TopBar";
 import { I18nContext, createTranslator, type Language } from "./i18n";
 import { randomBackground } from "./services/backgrounds";
 import { packOriginsForRegion } from "./sources/packs";
@@ -26,10 +26,11 @@ import {
 import { addTopic, deleteTopic, updateTopic } from "./storage/readerStore";
 import type { TopicFeed } from "./types/news";
 
-const FONT_ZOOM: Record<Prefs["fontScale"], string> = {
-  small: "0.9",
-  medium: "1",
-  large: "1.18",
+/** Root font size scaling; all layout sizes use rem so the whole UI scales. */
+const ROOT_FONT_PX: Record<Prefs["fontScale"], string> = {
+  small: "14px",
+  medium: "16px",
+  large: "18px",
 };
 
 export default function App() {
@@ -79,19 +80,12 @@ export default function App() {
   }, [aiSettings, prefs.language]);
 
   useEffect(() => {
-    const style = document.body.style;
-    style.backgroundImage = `linear-gradient(rgba(14, 18, 23, 0.88), rgba(14, 18, 23, 0.95)), url("${background}")`;
-    style.backgroundSize = "cover";
-    style.backgroundPosition = "center";
-  }, [background]);
-
-  useEffect(() => {
-    document.body.style.zoom = FONT_ZOOM[prefs.fontScale];
-  }, [prefs.fontScale]);
-
-  useEffect(() => {
     document.documentElement.lang = prefs.language;
   }, [prefs.language]);
+
+  useEffect(() => {
+    document.documentElement.style.fontSize = ROOT_FONT_PX[prefs.fontScale];
+  }, [prefs.fontScale]);
 
   const updatePrefs = useCallback((patch: Partial<Prefs>) => {
     setPrefs((prev) => {
@@ -155,7 +149,7 @@ export default function App() {
       }
       closeTopicEditor();
     },
-    [editingTopic, closeTopicEditor, prefs.language, prefs.region],
+    [editingTopic, closeTopicEditor, prefs.language, prefs.newsLanguages, prefs.region],
   );
 
   const handleRemoveTopic = useCallback((id: string) => {
@@ -174,6 +168,14 @@ export default function App() {
       return url;
     });
   }, []);
+
+  const handleRegion = useCallback(
+    (region: string) => {
+      void requestOriginPermission(packOriginsForRegion(region));
+      updatePrefs({ region });
+    },
+    [updatePrefs],
+  );
 
   const t = useMemo(() => createTranslator(prefs.language), [prefs.language]);
   const i18nValue = useMemo(
@@ -202,25 +204,23 @@ export default function App() {
           />
         ) : (
           <div className="app-shell">
+            <div
+              className="app-background"
+              aria-hidden
+              style={background ? { backgroundImage: `url("${background.replace(/"/g, "%22")}")` } : undefined}
+            />
             <Sidebar active={view} onSelect={setView} />
             <div className="app-main">
-              <TopBar
-                language={prefs.language}
-                region={prefs.region}
-                onLanguage={(language) => updatePrefs({ language })}
-                onRegion={(region) => {
-                  void requestOriginPermission(packOriginsForRegion(region));
-                  updatePrefs({ region });
-                }}
-                onNewTopic={openNewTopic}
-                onRefreshAll={refreshAll}
-              />
-              <div className="app-content">
+              <div className="app-container">
+                <AppHeader
+                  hour12={prefs.hour12}
+                  timeZone={prefs.timeZone}
+                  onNewTopic={openNewTopic}
+                  onRefreshAll={refreshAll}
+                />
                 {view === "feed" && (
                   <FeedView
-                    prefs={prefs}
                     refreshToken={refreshToken}
-                    onNewTopic={openNewTopic}
                     onEditTopic={openEditTopic}
                     onDeleteTopic={handleRemoveTopic}
                     onOpenSettings={() => setView("settings")}
@@ -228,23 +228,22 @@ export default function App() {
                 )}
                 {view === "topics" && (
                   <TopicsView
-                    onNewTopic={openNewTopic}
                     onEdit={openEditTopic}
                     onDelete={handleRemoveTopic}
                     refreshToken={refreshToken}
                   />
                 )}
                 {view === "saved" && <SavedView onGoFeed={() => setView("feed")} />}
-                {view === "settings" && <SettingsView prefs={prefs} onUpdatePrefs={updatePrefs} />}
+                {view === "settings" && (
+                  <SettingsView
+                    prefs={prefs}
+                    onUpdatePrefs={updatePrefs}
+                    background={background}
+                    onChangeBackground={changeBackground}
+                    onRegionChange={handleRegion}
+                  />
+                )}
               </div>
-              <footer className="profile-bar">
-                <button className="profile-bar-btn" type="button" onClick={() => setView("settings")}>
-                  {t("nav.settings")}
-                </button>
-                <button className="profile-bar-btn" type="button" onClick={changeBackground}>
-                  {t("app.changeBackground")}
-                </button>
-              </footer>
             </div>
           </div>
         )}

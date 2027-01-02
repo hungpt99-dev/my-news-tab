@@ -35,10 +35,14 @@ import {
 import { MAX_NEWS_LANGUAGES, type FontScale, type Prefs } from "../storage/prefsStorage";
 import { packOriginsForRegion } from "../sources/packs";
 import { CACHE_TTL_MS, cacheStats, clearAllCaches } from "../storage/tabStorage";
+import { Icon } from "./Icon";
 
 interface Props {
   prefs: Prefs;
   onUpdatePrefs: (patch: Partial<Prefs>) => void;
+  background?: string;
+  onChangeBackground?: () => void;
+  onRegionChange?: (region: string) => void;
 }
 
 const FONT_SCALES: { value: FontScale; labelKey: TranslationKey }[] = [
@@ -71,7 +75,13 @@ function errorText(err: unknown, t: Translate): string {
   return t(`ai.error.${code}` as TranslationKey);
 }
 
-export function SettingsView({ prefs, onUpdatePrefs }: Props) {
+export function SettingsView({
+  prefs,
+  onUpdatePrefs,
+  background,
+  onChangeBackground,
+  onRegionChange,
+}: Props) {
   const { t, language } = useI18n();
   const { settings, setSettings } = useAIContext();
 
@@ -254,8 +264,11 @@ export function SettingsView({ prefs, onUpdatePrefs }: Props) {
             value={prefs.region}
             onChange={(e) => {
               const region = e.target.value;
-              void requestOriginPermission(packOriginsForRegion(region));
-              onUpdatePrefs({ region });
+              if (onRegionChange) onRegionChange(region);
+              else {
+                void requestOriginPermission(packOriginsForRegion(region));
+                onUpdatePrefs({ region });
+              }
             }}
             aria-label={t("settings.regionTitle")}
           >
@@ -393,7 +406,7 @@ export function SettingsView({ prefs, onUpdatePrefs }: Props) {
           {provider.keyUrl && (
             <p>
               <a href={provider.keyUrl} target="_blank" rel="noreferrer">
-                {t("settings.keyLink")} ↗
+                {t("settings.keyLink")} <Icon name="external" size={14} />
               </a>
             </p>
           )}
@@ -451,6 +464,28 @@ export function SettingsView({ prefs, onUpdatePrefs }: Props) {
               </option>
             ))}
           </select>
+        </div>
+      </section>
+
+      {/* ---- Background ---- */}
+      <section className="settings-card" id="background">
+        <h2>{t("settings.backgroundTitle")}</h2>
+        <p className="widget-muted">{t("settings.backgroundDescription")}</p>
+        <div className="settings-row">
+          <span className="settings-row-label">{t("app.changeBackground")}</span>
+          <div className="background-row">
+            {background && (
+              <span
+                className="background-thumb"
+                aria-hidden
+                style={{ backgroundImage: `url("${background.replace(/"/g, "%22")}")` }}
+              />
+            )}
+            <button type="button" className="btn-ghost" onClick={onChangeBackground}>
+              <Icon name="refresh" size={16} />
+              <span>{t("app.changeBackground")}</span>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -516,7 +551,7 @@ export function SettingsView({ prefs, onUpdatePrefs }: Props) {
         <p className="widget-muted">{t("settings.aboutToU")}</p>
         <p className="widget-muted">
           <a href="https://github.com/hungpt99-dev/my-news-tab" target="_blank" rel="noreferrer">
-            {t("settings.aboutRepo")} ↗
+            {t("settings.aboutRepo")} <Icon name="external" size={14} />
           </a>
         </p>
       </section>
@@ -533,7 +568,7 @@ export function SettingsView({ prefs, onUpdatePrefs }: Props) {
             <div className="modal-head">
               <h2>{t("settings.importTitle")}</h2>
               <button className="icon-btn" onClick={() => setPendingImport(null)} aria-label={t("topics.cancel")}>
-                ×
+                <Icon name="close" size={18} />
               </button>
             </div>
             <p>{t("settings.importBody")}</p>
@@ -574,7 +609,7 @@ export function SettingsView({ prefs, onUpdatePrefs }: Props) {
             <div className="modal-head">
               <h2>{t("settings.resetTitle")}</h2>
               <button className="icon-btn" onClick={() => setResetOpen(false)} aria-label={t("settings.resetCancel")}>
-                ×
+                <Icon name="close" size={18} />
               </button>
             </div>
             <p>{t("settings.resetBody")}</p>

@@ -4,6 +4,7 @@ import { useI18n, type TranslationKey } from "../i18n";
 import { runSearch, type SearchOutcome, type SearchStage } from "../search/aiSearch";
 import { topicFromSearch } from "../search/followTopic";
 import { addTopic, resetFilter, useTopicFeeds } from "../storage/readerStore";
+import { Icon } from "./Icon";
 import { NewsWidget } from "./NewsWidget";
 
 interface Props {
@@ -146,31 +147,32 @@ export function SearchPanel({ onViewFeed, onOpenSettings }: Props) {
 
   return (
     <section className="search-panel" aria-label={t("search.heading")}>
-      <div className="search-hero">
-        <h1>{t("search.heading")}</h1>
-        <p className="search-sub">{t("search.subheading")}</p>
-        <form className="search-form" onSubmit={handleSubmit} role="search">
-          <span className="search-icon" aria-hidden>
-            ⌕
-          </span>
-          <input
-            className="search-input"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("search.placeholder")}
-            aria-label={t("search.heading")}
-            disabled={searching}
-            autoFocus
-          />
-          <button className="search-submit" type="submit" disabled={searching || !query.trim()}>
-            {searching ? t("search.searching") : t("search.button")}
-          </button>
-        </form>
-        <p className="search-mode" aria-live="polite">
-          <span className={`mode-badge ${ready ? "ai" : ""}`}>{ready ? t("search.aiReady") : t("search.keywordMode")}</span>
-          {!ready && <span className="mode-note">{t("search.keywordNote")}</span>}
-        </p>
+      <form className="search-bar" onSubmit={handleSubmit} role="search">
+        <span className="search-icon" aria-hidden>
+          <Icon name="search" size={20} />
+        </span>
+        <input
+          id="news-search-input"
+          className="search-input"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("search.placeholder")}
+          aria-label={t("search.heading")}
+          disabled={searching}
+          autoComplete="off"
+        />
+        <button className="search-submit" type="submit" disabled={searching}>
+          {searching ? t("search.searching") : t("search.button")}
+        </button>
+      </form>
+      <div className="search-meta" aria-live="polite">
+        <span className={`mode-badge ${ready ? "ai" : "keyword"}`}>
+          {ready ? t("search.aiReady") : t("search.keywordMode")}
+        </span>
+        <span className="mode-note" title={ready ? t("search.aiHint") : t("search.keywordNote")}>
+          {ready ? t("search.aiHint") : t("search.keywordHint")}
+        </span>
       </div>
 
       {searching && stage && (
@@ -254,7 +256,8 @@ export function SearchPanel({ onViewFeed, onOpenSettings }: Props) {
                     disabled={following}
                     aria-pressed={following}
                   >
-                    {following ? t("search.following") : `＋ ${t("search.followTopic")}`}
+                    <Icon name={following ? "saved" : "plus"} size={16} />
+                    <span>{following ? t("search.following") : t("search.followTopic")}</span>
                   </button>
                   {following && onViewFeed && (
                     <button type="button" className="btn-ghost" onClick={onViewFeed}>
@@ -272,9 +275,6 @@ export function SearchPanel({ onViewFeed, onOpenSettings }: Props) {
             </>
           ) : (
             <div className="empty-state card-empty">
-              <div className="empty-icon" aria-hidden>
-                🔎
-              </div>
               <p>{t("search.noResults")}</p>
               <p className="empty-hint">{t("search.noResultsHint")}</p>
               <button className="btn-primary" type="button" onClick={handleClear}>

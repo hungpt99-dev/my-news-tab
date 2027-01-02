@@ -1,0 +1,71 @@
+/* Design tokens: color, spacing, radius and type scale. */
+:root {
+  color-scheme: dark;
+
+  /* color */
+  --color-bg: #0e1217;
+  --color-surface: #171b22;
+  --color-surface-2: #1f242d;
+  --color-surface-hover: #262c37;
+  --color-border: #2c3340;
+  --color-text: #e6e8eb;
+  --color-text-strong: #ffffff;
+  --color-muted: #abb5c9;
+  --color-accent: #a8ff35;
+  --color-accent-strong: #b9ff5e;
+  --color-accent-contrast: #0b1005;
+  --color-accent-soft: rgba(168, 255, 53, 0.14);
+  --color-danger: #fca5a5;
+  --color-danger-border: rgba(248, 113, 113, 0.5);
+  --color-danger-soft: rgba(248, 113, 113, 0.12);
+  --color-warning: #fbbf24;
+  --color-overlay: rgba(8, 11, 15, 0.86);
+  --bg-overlay: linear-gradient(rgba(14, 18, 23, 0.88), rgba(14, 18, 23, 0.94));
+
+  /* spacing: 4 / 8 / 12 / 16 / 24 / 32 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* radius: 8 / 12 */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-pill: 999px;
+
+  /* type: 13 / 14 / 16 / 20 / 28 (rem-based so root scaling applies) */
+  --text-13: 0.8125rem;
+  --text-14: 0.875rem;
+  --text-16: 1rem;
+  --text-20: 1.25rem;
+  --text-28: 1.75rem;
+
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --font-base: var(--font-sans);
+
+  --content-width: 1400px;
+  --sidebar-width: 200px;
+  --sidebar-collapsed-width: 64px;
+  --density: 1;
+  --card-radius: var(--radius-md);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --focus-ring: 2px solid var(--color-accent);
+  --transition-fast: 0.15s ease;
+  --bg-blur: 0px;
+  --bg-dim: 0.88;
+
+  /* Backwards-compatible aliases used by legacy class names. */
+  --bg-page: var(--color-bg);
+  --bg-card: var(--color-surface);
+  --bg-card-hover: var(--color-surface-hover);
+  --border: var(--color-border);
+  --text-primary: var(--color-text-strong);
+  --text-body: var(--color-text);
+  --text-muted: var(--color-muted);
+  --accent-green: var(--color-accent);
+  --red: var(--color-danger);
+}

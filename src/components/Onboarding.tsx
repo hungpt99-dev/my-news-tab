@@ -10,6 +10,7 @@ import {
   type TranslationKey,
 } from "../i18n";
 import { requestOriginPermission } from "../ai/http";
+import { Icon } from "./Icon";
 import { packOriginsForRegion } from "../sources/packs";
 import { TOPICS, topicQuery } from "../sources/types";
 import { defaultNewsLanguages } from "../storage/prefsStorage";
@@ -127,7 +128,7 @@ export function Onboarding({ initialLanguage, initialRegion, onComplete }: Props
                   aria-label={`${t("feed.delete", { title })}`}
                   onClick={() => setCustomTopics((prev) => prev.filter((x) => x !== title))}
                 >
-                  ×
+                  <Icon name="close" size={14} />
                 </button>
               </span>
             ))}

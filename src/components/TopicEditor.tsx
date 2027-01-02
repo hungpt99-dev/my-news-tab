@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useI18n } from "../i18n";
 import type { TopicFeed } from "../types/news";
+import { Icon } from "./Icon";
 
 export interface TopicInput {
   title: string;
@@ -42,7 +43,7 @@ export function TopicEditor({ initial, onSave, onClose }: Props) {
         <div className="modal-head">
           <h2>{initial ? t("topics.formEdit") : t("topics.formNew")}</h2>
           <button className="icon-btn" onClick={onClose} aria-label={t("topics.cancel")}>
-            ×
+            <Icon name="close" size={18} />
           </button>
         </div>
         <form className="modal-form" onSubmit={submit}>
