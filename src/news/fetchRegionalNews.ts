@@ -1,13 +1,26 @@
 import { hasOriginPermission } from "../ai/http";
-import type { Language } from "../i18n";
+import { isContentLanguage, type ContentLanguage } from "../i18n";
 import { getPack } from "../sources/packs";
 import type { SourcePack } from "../sources/types";
 import type { Article, TimeRange } from "../types/news";
 import { dedupeArticles, sortNewestFirst } from "./dedup";
 import { fetchGoogleNews } from "./googleNews";
+import { filterByTimeRange, matchArticlesByKeywords } from "./keywords";
 import { parseFeedXml } from "./rss";
 
 const MAX_ARTICLES = 30;
+const MAX_LANGUAGES = 3;
+const MAX_QUERIES_PER_LANGUAGE = 3;
+
+function normalizeLanguages(languages: ContentLanguage[] | undefined, fallback?: ContentLanguage): ContentLanguage[] {
+  const out: ContentLanguage[] = [];
+  for (const language of languages ?? []) {
+    if (isContentLanguage(language) && !out.includes(language)) out.push(language);
+    if (out.length >= MAX_LANGUAGES) break;
+  }
+  if (out.length === 0) out.push(fallback && isContentLanguage(fallback) ? fallback : "en");
+  return out;
+}
 
 async function fetchDirectSource(
   source: { name: string; url: string },
@@ -45,105 +58,153 @@ export async function fetchPackArticles(
   return lists.flat();
 }
 
-function normalizeForMatch(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "d")
-    .toLowerCase();
-}
-
-function matchesAnyKeyword(articles: Article[], keywords: string[]): Article[] {
-  const needles = keywords.map((k) => normalizeForMatch(k.trim())).filter((k) => k.length >= 2);
-  if (needles.length === 0) return [];
-  return articles.filter((a) => {
-    const haystack = normalizeForMatch(`${a.title} ${a.description ?? ""}`);
-    return needles.some((n) => haystack.includes(n));
-  });
-}
-
 export interface RegionalQuery {
   query: string;
-  language: Language;
+  /** Primary/legacy content language; use `languages` for the news-language preference. */
+  language: ContentLanguage;
+  /** Selected news languages (up to 3); defaults to [language]. */
+  languages?: ContentLanguage[];
   region: string;
   timeRange?: TimeRange;
   /** Extra keyword variants (from the AI planner) used to filter pack feeds. */
   keywords?: string[];
 }
 
+function filterPackArticles(
+  packArticles: Article[],
+  keywords: string[],
+  timeRange: TimeRange | undefined,
+): Article[] {
+  const matched = keywords.length > 0 ? matchArticlesByKeywords(packArticles, keywords) : packArticles;
+  return filterByTimeRange(matched, timeRange);
+}
+
 /**
- * Fetch news for a region/language: Google News RSS plus matching direct feeds
- * from the region's source pack. Deduplicated, newest first, capped.
+ * Fetch news for region/languages: Google News RSS for each selected content
+ * language plus matching direct feeds from the region's source pack (when that
+ * pack's language is selected). Deduplicated, newest first, capped.
  */
 export async function fetchRegionalNews(
   params: RegionalQuery,
   signal?: AbortSignal,
 ): Promise<Article[]> {
+  const languages = normalizeLanguages(params.languages, params.language);
   const pack = getPack(params.region);
-  const packAllowed = pack && pack.language === params.language ? pack : undefined;
-  const [google, packArticles] = await Promise.all([
-    fetchGoogleNews(
-      {
-        query: params.query,
-        language: params.language,
-        region: params.region,
-        timeRange: params.timeRange,
-      },
-      signal,
+  const packAllowed = pack && languages.includes(pack.language) ? pack : undefined;
+  const [googleLists, packArticles] = await Promise.all([
+    Promise.all(
+      languages.map((language) =>
+        fetchGoogleNews(
+          { query: params.query, language, region: params.region, timeRange: params.timeRange },
+          signal,
+        ),
+      ),
     ),
     fetchPackArticles(packAllowed, signal),
   ]);
 
   const query = params.query.trim();
   const keywords = params.keywords?.length ? params.keywords : query ? [query] : [];
-  const filteredPack = query || keywords.length > 0 ? matchesAnyKeyword(packArticles, keywords) : packArticles;
+  const filteredPack = filterPackArticles(packArticles, keywords, params.timeRange);
 
-  return sortNewestFirst(dedupeArticles([...google, ...filteredPack])).slice(0, MAX_ARTICLES);
+  return sortNewestFirst(dedupeArticles([...googleLists.flat(), ...filteredPack])).slice(0, MAX_ARTICLES);
+}
+
+export interface PlannedLanguageQueries {
+  language: ContentLanguage;
+  queries: string[];
+}
+
+export interface PlannedFetchParams {
+  region: string;
+  timeRange?: TimeRange;
+  /** Every planned keyword variant, used to filter direct pack feeds. */
+  keywords?: string[];
+  /** User's news-language preference; defaults to the planned languages. */
+  newsLanguages?: ContentLanguage[];
+}
+
+/**
+ * Fetch Google News for each planned language's queries (max 3 languages),
+ * deduplicate per language, add permitted regional pack feeds, then interleave
+ * the language streams round-robin so one language cannot fill the context.
+ */
+export async function fetchPlannedNews(
+  planned: PlannedLanguageQueries[],
+  params: PlannedFetchParams,
+  signal?: AbortSignal,
+): Promise<Article[]> {
+  const groups: PlannedLanguageQueries[] = [];
+  for (const item of planned) {
+    if (!isContentLanguage(item.language)) continue;
+    const queries = item.queries.map((q) => q.trim()).filter(Boolean).slice(0, MAX_QUERIES_PER_LANGUAGE);
+    if (queries.length === 0) continue;
+    if (groups.some((g) => g.language === item.language)) continue;
+    groups.push({ language: item.language, queries });
+    if (groups.length >= MAX_LANGUAGES) break;
+  }
+
+  const pack = getPack(params.region);
+  const packLanguages = params.newsLanguages?.length
+    ? normalizeLanguages(params.newsLanguages)
+    : groups.map((g) => g.language);
+  const packAllowed = pack && packLanguages.includes(pack.language) ? pack : undefined;
+
+  const packPromise = fetchPackArticles(packAllowed, signal);
+  const googleStreams = await Promise.all(
+    groups.map(async (group) => {
+      const lists = await Promise.all(
+        group.queries.map((query) =>
+          fetchGoogleNews(
+            { query, language: group.language, region: params.region, timeRange: params.timeRange },
+            signal,
+          ).catch(() => [] as Article[]),
+        ),
+      );
+      return sortNewestFirst(dedupeArticles(lists.flat()));
+    }),
+  );
+  const packArticles = await packPromise;
+
+  const keywords = params.keywords?.length ? params.keywords : groups.flatMap((g) => g.queries);
+  const filteredPack = filterPackArticles(packArticles, keywords, params.timeRange);
+
+  const streams = [...googleStreams];
+  if (filteredPack.length > 0) {
+    const streamIndex = pack ? groups.findIndex((g) => g.language === pack.language) : -1;
+    if (streamIndex >= 0) {
+      streams[streamIndex] = sortNewestFirst(dedupeArticles([...streams[streamIndex], ...filteredPack]));
+    } else {
+      streams.push(sortNewestFirst(filteredPack));
+    }
+  }
+
+  const interleaved: Article[] = [];
+  const maxLength = streams.reduce((max, stream) => Math.max(max, stream.length), 0);
+  for (let i = 0; i < maxLength; i++) {
+    for (const stream of streams) {
+      if (stream[i]) interleaved.push(stream[i]);
+    }
+  }
+  return dedupeArticles(interleaved).slice(0, MAX_ARTICLES);
 }
 
 export interface MultiQueryParams {
-  language: Language;
+  language: ContentLanguage;
   region: string;
   timeRange?: TimeRange;
   keywords?: string[];
 }
 
-/**
- * Fetch Google News for several planned queries in parallel plus the region's
- * permitted pack feeds filtered by every keyword. Deduplicated, newest first.
- */
+/** Single-language compatibility wrapper around fetchPlannedNews. */
 export async function fetchNewsForQueries(
   queries: string[],
   params: MultiQueryParams,
   signal?: AbortSignal,
 ): Promise<Article[]> {
-  const pack = getPack(params.region);
-  const packAllowed = pack && pack.language === params.language ? pack : undefined;
-  const effectiveQueries = queries.map((q) => q.trim()).filter(Boolean);
-  const keywords = params.keywords?.length
-    ? params.keywords
-    : effectiveQueries;
-
-  const [googleLists, packArticles] = await Promise.all([
-    Promise.all(
-      (effectiveQueries.length > 0 ? effectiveQueries : [""])
-        .slice(0, 4)
-        .map((query) =>
-          fetchGoogleNews(
-            { query, language: params.language, region: params.region, timeRange: params.timeRange },
-            signal,
-          ).catch(() => [] as Article[]),
-        ),
-    ),
-    fetchPackArticles(packAllowed, signal),
-  ]);
-
-  const google = googleLists.flat();
-  const filteredPack = keywords.length > 0 ? matchesAnyKeyword(packArticles, keywords) : packArticles;
-  if (google.length === 0 && filteredPack.length === 0 && effectiveQueries.length > 0) {
-    // Every planned query failed independently; surface the failure.
-    throw new Error("News fetch failed");
-  }
-  return sortNewestFirst(dedupeArticles([...google, ...filteredPack])).slice(0, MAX_ARTICLES);
+  return fetchPlannedNews(
+    [{ language: params.language, queries }],
+    { region: params.region, timeRange: params.timeRange, keywords: params.keywords },
+    signal,
+  );
 }

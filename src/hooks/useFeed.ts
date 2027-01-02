@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { Language } from "../i18n";
-import { fetchRegionalNews } from "../news/fetchRegionalNews";
+import { useCallback, useEffect, useState } from "react";
+import { isContentLanguage, type ContentLanguage } from "../i18n";
+import { fetchPlannedNews, fetchRegionalNews } from "../news/fetchRegionalNews";
 import { CACHE_TTL_MS, loadCache, saveCache } from "../storage/tabStorage";
-import type { Article } from "../types/news";
+import type { Article, TimeRange } from "../types/news";
 
 export type FeedState =
   | { status: "loading" }
@@ -18,28 +18,53 @@ export type FeedState =
 
 export interface FeedParams {
   query: string;
-  language: Language;
+  language: ContentLanguage;
   region: string;
+  newsLanguages?: ContentLanguage[];
+  /** Followed AI search plan keywords per content language. */
+  keywords?: Partial<Record<ContentLanguage, string[]>>;
+  timeRange?: TimeRange;
   /** Bump to force a refresh that bypasses the TTL (keeps current data visible). */
   refreshToken?: number;
 }
 
 function cacheSourceKey(params: FeedParams): string {
-  return `feed:${params.language}:${params.region}:${params.query.trim().toLowerCase()}`;
+  const base = `feed:${params.language}:${params.region}:${params.query.trim().toLowerCase()}`;
+  const languages = params.newsLanguages?.length ? params.newsLanguages : [params.language];
+  const planEntries = Object.entries(params.keywords ?? {}).filter(
+    (entry): entry is [ContentLanguage, string[]] =>
+      isContentLanguage(entry[0]) && Array.isArray(entry[1]) && entry[1].length > 0,
+  );
+  const isDefaultLanguages = languages.length === 1 && languages[0] === params.language;
+  const range = params.timeRange ?? "any";
+  if (planEntries.length === 0 && range === "any" && isDefaultLanguages) return base;
+  const planPart = planEntries.map(([lang, queries]) => `${lang}=${queries.join("|")}`).join(";");
+  return `${base}:${languages.join("+")}:${range}:${planPart}`;
+}
+
+function plannedGroups(
+  keywords: Partial<Record<ContentLanguage, string[]>> | undefined,
+): { language: ContentLanguage; queries: string[] }[] {
+  const groups: { language: ContentLanguage; queries: string[] }[] = [];
+  for (const [language, queries] of Object.entries(keywords ?? {})) {
+    if (!isContentLanguage(language) || !Array.isArray(queries)) continue;
+    const cleaned = queries.map((q) => q.trim()).filter(Boolean).slice(0, 3);
+    if (cleaned.length > 0) groups.push({ language, queries: cleaned });
+    if (groups.length >= 3) break;
+  }
+  return groups;
 }
 
 /**
- * Load news for a topic feed or region. Cached articles are shown immediately
- * (even when stale) and stay visible while a refresh is in flight; a failed
- * refresh keeps the cached articles and surfaces a non-destructive error.
+ * Load news for a topic feed. Cached articles are shown immediately (even
+ * when stale) and stay visible while a refresh is in flight; a failed refresh
+ * keeps the cached articles and surfaces a non-destructive error.
  */
 export function useFeed(params: FeedParams): FeedState & { refresh: () => void } {
-  const { query, language, region, refreshToken = 0 } = params;
-  const key = cacheSourceKey({ query, language, region });
+  const { query, language, region, newsLanguages, keywords, timeRange, refreshToken = 0 } = params;
+  const key = cacheSourceKey(params);
   const [state, setState] = useState<FeedState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const stateRef = useRef<FeedState>(state);
-  stateRef.current = state;
 
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
 
@@ -65,7 +90,34 @@ export function useFeed(params: FeedParams): FeedState & { refresh: () => void }
       setState({ status: "loading" });
     }
 
-    fetchRegionalNews({ query, language, region }, controller.signal)
+    const groups = plannedGroups(keywords);
+    const request = (signal: AbortSignal): Promise<Article[]> => {
+      if (groups.length > 0) {
+        const planKeywords = groups.flatMap((g) => g.queries);
+        return fetchPlannedNews(
+          groups,
+          {
+            region,
+            timeRange,
+            keywords: planKeywords,
+            newsLanguages: newsLanguages?.length ? newsLanguages : groups.map((g) => g.language),
+          },
+          signal,
+        );
+      }
+      return fetchRegionalNews(
+        {
+          query,
+          language,
+          languages: newsLanguages?.length ? newsLanguages : [language],
+          region,
+          timeRange,
+        },
+        signal,
+      );
+    };
+
+    request(controller.signal)
       .then((articles) => {
         if (controller.signal.aborted) return;
         const fetchedAt = Date.now();
@@ -91,8 +143,9 @@ export function useFeed(params: FeedParams): FeedState & { refresh: () => void }
       });
 
     return () => controller.abort();
+    // `key` includes query/language/region/newsLanguages/keywords/timeRange.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, language, region, query, refreshToken, attempt]);
+  }, [key, refreshToken, attempt]);
 
   return { ...state, refresh };
 }
