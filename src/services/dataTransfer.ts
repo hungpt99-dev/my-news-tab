@@ -1,43 +1,20 @@
+import { isLanguage, regionOption, type Language } from "../i18n";
 import {
-  loadPrefs,
-  savePrefs,
-  type Prefs,
-} from "../storage/prefsStorage";
-import {
-  loadActiveProfile,
-  loadLocalCity,
-  loadProfileWidgets,
-  saveActiveProfile,
-  saveLocalCity,
-  saveProfileWidgets,
-  type ProfileWidgets,
-} from "../storage/profileStorage";
-import { loadJSON, saveJSON } from "../storage/tabStorage";
-import type {
-  ArticleSummariesStore,
-  FilterState,
-  FiltersStore,
-  ReadArticlesStore,
-  SavedArticle,
-  SavedArticlesStore,
-  TopicFeed,
-  TopicFeedsStore,
-} from "../types/tab";
-import type { WidgetConfig } from "../types/widget";
+  getReaderSnapshot,
+  replaceReaderStores,
+  sanitizeTopicFeed,
+} from "../storage/readerStore";
+import { clearBackgroundImage, loadPrefs, sanitizePrefs, savePrefs, type Prefs } from "../storage/prefsStorage";
+import { clearAllApiKeys, saveAISettings } from "../ai/settings";
+import type { FilterState, SavedArticle, TopicFeed } from "../types/tab";
 
 export const EXPORT_APP_ID = "my-news-tab";
-export const EXPORT_VERSION = 1;
+export const EXPORT_VERSION = 2;
 
 export interface ExportBundle {
   app: typeof EXPORT_APP_ID;
   v: typeof EXPORT_VERSION;
   exportedAt: string;
-  /** Widgets of the active profile. */
-  widgets: WidgetConfig[];
-  /** Every profile's widgets, keyed by profile id. */
-  profiles: ProfileWidgets;
-  activeProfile: string;
-  localCity: string;
   topicFeeds: TopicFeed[];
   savedArticles: SavedArticle[];
   readArticles: string[];
@@ -46,28 +23,158 @@ export interface ExportBundle {
   settings: Prefs;
 }
 
-export function exportData(): ExportBundle {
-  const profileWidgets = loadProfileWidgets();
-  const activeProfile = loadActiveProfile() ?? "custom";
-  const read = loadJSON<ReadArticlesStore>("readArticles", { v: 1, ids: [] });
-  const saved = loadJSON<SavedArticlesStore>("savedArticles", { v: 1, items: [] });
-  const summaries = loadJSON<ArticleSummariesStore>("articleSummaries", { v: 1, map: {} });
-  const topics = loadJSON<TopicFeedsStore>("topicFeeds", { v: 1, feeds: [] });
-  const filters = loadJSON<FiltersStore>("filters", { v: 1, byWidget: {} });
+export type ImportErrorCode =
+  | "invalid_json"
+  | "not_object"
+  | "wrong_app"
+  | "unsupported_version"
+  | "invalid_data";
 
+export const MAX_EXPORT_BYTES = 2 * 1024 * 1024;
+const LIMITS = { topics: 100, saved: 5000, read: 20000, summaries: 5000, filters: 500 };
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return Boolean(v) && typeof v === "object" && !Array.isArray(v);
+}
+
+function sanitizeFilters(raw: unknown): Record<string, FilterState> | null {
+  if (raw === undefined) return {};
+  if (!isPlainObject(raw)) return null;
+  const entries = Object.entries(raw);
+  if (entries.length > LIMITS.filters) return null;
+  const out: Record<string, FilterState> = {};
+  for (const [id, value] of entries) {
+    if (!isPlainObject(value)) return null;
+    const readFilter = value.readFilter === "unread" ? "unread" : "all";
+    const sortBy = value.sortBy === "source" ? "source" : "newest";
+    const sourceFilter = Array.isArray(value.sourceFilter)
+      ? value.sourceFilter.filter((s): s is string => typeof s === "string")
+      : [];
+    out[id] = { readFilter, sourceFilter, sortBy };
+  }
+  return out;
+}
+
+function sanitizeSavedArticles(raw: unknown): SavedArticle[] | null {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > LIMITS.saved) return null;
+  const out: SavedArticle[] = [];
+  for (const item of raw) {
+    if (!isPlainObject(item)) return null;
+    if (typeof item.id !== "string" || !item.id) return null;
+    if (typeof item.title !== "string" || typeof item.url !== "string") return null;
+    out.push({
+      id: item.id,
+      title: item.title,
+      url: item.url,
+      source: typeof item.source === "string" ? item.source : "",
+      ...(typeof item.summary === "string" && item.summary ? { summary: item.summary } : {}),
+      savedAt: typeof item.savedAt === "number" && Number.isFinite(item.savedAt) ? item.savedAt : 0,
+    });
+  }
+  return out;
+}
+
+function sanitizeSummaries(raw: unknown): Record<string, string> | null {
+  if (raw === undefined) return {};
+  if (!isPlainObject(raw)) return null;
+  const entries = Object.entries(raw);
+  if (entries.length > LIMITS.summaries) return null;
+  const out: Record<string, string> = {};
+  for (const [id, value] of entries) {
+    if (typeof value !== "string") return null;
+    if (value) out[id] = value.slice(0, 2000);
+  }
+  return out;
+}
+
+/**
+ * Validate an export file. Only known fields are copied; anything else
+ * (including API-key-like fields) is dropped, and malformed data rejects the file.
+ */
+export function parseExportFile(text: string): { bundle?: ExportBundle; error?: ImportErrorCode } {
+  if (typeof text !== "string" || text.length > MAX_EXPORT_BYTES) return { error: "invalid_data" };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { error: "invalid_json" };
+  }
+  if (!isPlainObject(raw)) return { error: "not_object" };
+  if (raw.app !== EXPORT_APP_ID) return { error: "wrong_app" };
+  if (typeof raw.v !== "number" || !Number.isInteger(raw.v) || raw.v < 1 || raw.v > EXPORT_VERSION) {
+    return { error: "unsupported_version" };
+  }
+
+  // topicFeeds: accept legacy (v1) feed shapes via sanitizeTopicFeed, but reject non-arrays / malformed entries.
+  let topicFeeds: TopicFeed[] = [];
+  if (raw.topicFeeds !== undefined) {
+    if (!Array.isArray(raw.topicFeeds) || raw.topicFeeds.length > LIMITS.topics) {
+      return { error: "invalid_data" };
+    }
+    for (const item of raw.topicFeeds) {
+      if (!isPlainObject(item) || typeof item.id !== "string" || typeof item.title !== "string") {
+        return { error: "invalid_data" };
+      }
+      if (item.language !== undefined && !isLanguage(item.language)) return { error: "invalid_data" };
+      if (item.region !== undefined && (typeof item.region !== "string" || regionOption(item.region).code !== item.region)) {
+        return { error: "invalid_data" };
+      }
+      const feed = sanitizeTopicFeed({ ...item, language: item.language ?? ("en" as Language) });
+      if (!feed) return { error: "invalid_data" };
+      topicFeeds.push(feed);
+    }
+  }
+
+  const savedArticles = sanitizeSavedArticles(raw.savedArticles);
+  if (savedArticles === null) return { error: "invalid_data" };
+
+  let readArticles: string[] = [];
+  if (raw.readArticles !== undefined) {
+    if (!Array.isArray(raw.readArticles) || raw.readArticles.length > LIMITS.read) {
+      return { error: "invalid_data" };
+    }
+    for (const id of raw.readArticles) {
+      if (typeof id !== "string") return { error: "invalid_data" };
+      readArticles.push(id);
+    }
+  }
+
+  const articleSummaries = sanitizeSummaries(raw.articleSummaries);
+  if (articleSummaries === null) return { error: "invalid_data" };
+
+  const filters = sanitizeFilters(raw.filters);
+  if (filters === null) return { error: "invalid_data" };
+
+  if (raw.settings !== undefined && !isPlainObject(raw.settings)) return { error: "invalid_data" };
+  const settings = sanitizePrefs(raw.settings);
+
+  return {
+    bundle: {
+      app: EXPORT_APP_ID,
+      v: EXPORT_VERSION,
+      exportedAt: typeof raw.exportedAt === "string" ? raw.exportedAt : "",
+      topicFeeds,
+      savedArticles,
+      readArticles,
+      articleSummaries,
+      filters,
+      settings,
+    },
+  };
+}
+
+export function exportData(): ExportBundle {
+  const snapshot = getReaderSnapshot();
   return {
     app: EXPORT_APP_ID,
     v: EXPORT_VERSION,
     exportedAt: new Date().toISOString(),
-    widgets: profileWidgets[activeProfile as keyof ProfileWidgets] ?? [],
-    profiles: profileWidgets,
-    activeProfile,
-    localCity: loadLocalCity(),
-    topicFeeds: Array.isArray(topics.feeds) ? topics.feeds : [],
-    savedArticles: Array.isArray(saved.items) ? saved.items : [],
-    readArticles: Array.isArray(read.ids) ? read.ids : [],
-    articleSummaries: summaries.map && typeof summaries.map === "object" ? summaries.map : {},
-    filters: filters.byWidget && typeof filters.byWidget === "object" ? filters.byWidget : {},
+    topicFeeds: snapshot.topicFeeds,
+    savedArticles: snapshot.savedItems,
+    readArticles: snapshot.readIds,
+    articleSummaries: snapshot.summaries,
+    filters: snapshot.filters,
     settings: loadPrefs(),
   };
 }
@@ -85,132 +192,58 @@ export function downloadExport(): void {
   URL.revokeObjectURL(url);
 }
 
-export function parseExportFile(text: string): { bundle?: ExportBundle; error?: string } {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    return { error: "That file is not valid JSON." };
-  }
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return { error: "The export file must be a JSON object." };
-  }
-  const obj = raw as Partial<ExportBundle>;
-  if (obj.app !== EXPORT_APP_ID) {
-    return { error: "This doesn't look like a My News Tab export." };
-  }
-  return { bundle: obj as ExportBundle };
-}
-
 export interface ImportStats {
   topicFeeds: number;
   savedArticles: number;
   readArticles: number;
   articleSummaries: number;
-  profiles: number;
 }
 
 export function importStats(bundle: ExportBundle): ImportStats {
   return {
-    topicFeeds: Array.isArray(bundle.topicFeeds) ? bundle.topicFeeds.length : 0,
-    savedArticles: Array.isArray(bundle.savedArticles) ? bundle.savedArticles.length : 0,
-    readArticles: Array.isArray(bundle.readArticles) ? bundle.readArticles.length : 0,
-    articleSummaries:
-      bundle.articleSummaries && typeof bundle.articleSummaries === "object"
-        ? Object.keys(bundle.articleSummaries).length
-        : 0,
-    profiles: bundle.profiles && typeof bundle.profiles === "object" ? Object.keys(bundle.profiles).length : 0,
+    topicFeeds: bundle.topicFeeds.length,
+    savedArticles: bundle.savedArticles.length,
+    readArticles: bundle.readArticles.length,
+    articleSummaries: Object.keys(bundle.articleSummaries).length,
   };
 }
 
-function asArray<T>(v: unknown): T[] {
-  return Array.isArray(v) ? (v as T[]) : [];
-}
-
-/** Merge an export bundle into localStorage (union by id; incoming wins ties). */
+/** Merge a validated bundle into local storage (union by id; incoming wins ties). */
 export function applyImport(bundle: ExportBundle): void {
-  // readArticles: union
-  const prevRead = loadJSON<ReadArticlesStore>("readArticles", { v: 1, ids: [] }).ids ?? [];
-  const readIds = [...new Set([...prevRead, ...asArray<string>(bundle.readArticles)])];
-  saveJSON("readArticles", { v: 1, ids: readIds } satisfies ReadArticlesStore);
+  const prev = getReaderSnapshot();
 
-  // savedArticles: merge by id
-  const prevSaved = loadJSON<SavedArticlesStore>("savedArticles", { v: 1, items: [] }).items ?? [];
+  const readIds = [...new Set([...prev.readIds, ...bundle.readArticles])];
+
   const savedMap = new Map<string, SavedArticle>();
-  for (const a of [...prevSaved, ...asArray<SavedArticle>(bundle.savedArticles)]) {
-    if (a && typeof a.id === "string") savedMap.set(a.id, a);
-  }
-  saveJSON("savedArticles", {
-    v: 1,
-    items: [...savedMap.values()].sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0)),
-  } satisfies SavedArticlesStore);
+  for (const a of [...prev.savedItems, ...bundle.savedArticles]) savedMap.set(a.id, a);
+  const savedItems = [...savedMap.values()].sort((a, b) => b.savedAt - a.savedAt);
 
-  // articleSummaries: merge
-  const prevSummaries = loadJSON<ArticleSummariesStore>("articleSummaries", { v: 1, map: {} }).map ?? {};
-  const incomingSummaries =
-    bundle.articleSummaries && typeof bundle.articleSummaries === "object"
-      ? bundle.articleSummaries
-      : {};
-  saveJSON("articleSummaries", {
-    v: 1,
-    map: { ...prevSummaries, ...incomingSummaries },
-  } satisfies ArticleSummariesStore);
+  const summaries = { ...prev.summaries, ...bundle.articleSummaries };
 
-  // topicFeeds: merge by id
-  const prevTopics = loadJSON<TopicFeedsStore>("topicFeeds", { v: 1, feeds: [] }).feeds ?? [];
   const topicMap = new Map<string, TopicFeed>();
-  for (const f of [...prevTopics, ...asArray<TopicFeed>(bundle.topicFeeds)]) {
-    if (f && typeof f.id === "string") topicMap.set(f.id, f);
-  }
-  saveJSON("topicFeeds", { v: 1, feeds: [...topicMap.values()] } satisfies TopicFeedsStore);
+  for (const f of [...prev.topicFeeds, ...bundle.topicFeeds]) topicMap.set(f.id, f);
 
-  // filters: merge by widget id
-  const prevFilters = loadJSON<FiltersStore>("filters", { v: 1, byWidget: {} }).byWidget ?? {};
-  const incomingFilters =
-    bundle.filters && typeof bundle.filters === "object" ? bundle.filters : {};
-  saveJSON("filters", {
-    v: 1,
-    byWidget: { ...prevFilters, ...incomingFilters },
-  } satisfies FiltersStore);
+  const filters = { ...prev.filters, ...bundle.filters };
 
-  // profiles / widgets: merge per profile by widget id
-  const prevProfiles = loadProfileWidgets();
-  const incomingProfiles =
-    bundle.profiles && typeof bundle.profiles === "object" ? bundle.profiles : {};
-  const mergedProfiles: ProfileWidgets = { ...prevProfiles };
-  for (const [pid, list] of Object.entries(incomingProfiles)) {
-    const key = pid as keyof ProfileWidgets;
-    const existing = prevProfiles[key] ?? [];
-    const map = new Map<string, WidgetConfig>();
-    for (const w of [...existing, ...asArray<WidgetConfig>(list)]) {
-      if (w && typeof w.id === "string") map.set(w.id, w);
-    }
-    mergedProfiles[key] = [...map.values()];
-  }
-  // Back-compat: a bundle with only `widgets` (no `profiles`).
-  if (Object.keys(incomingProfiles).length === 0 && asArray<WidgetConfig>(bundle.widgets).length > 0) {
-    const pid = (bundle.activeProfile ?? loadActiveProfile() ?? "custom") as keyof ProfileWidgets;
-    const existing = prevProfiles[pid] ?? [];
-    const map = new Map<string, WidgetConfig>();
-    for (const w of [...existing, ...asArray<WidgetConfig>(bundle.widgets)]) {
-      if (w && typeof w.id === "string") map.set(w.id, w);
-    }
-    mergedProfiles[pid] = [...map.values()];
-  }
-  saveProfileWidgets(mergedProfiles);
+  replaceReaderStores({
+    readIds,
+    savedItems,
+    summaries,
+    topicFeeds: [...topicMap.values()],
+    filters,
+  });
 
-  if (typeof bundle.activeProfile === "string" && bundle.activeProfile) {
-    saveActiveProfile(bundle.activeProfile as Parameters<typeof saveActiveProfile>[0]);
-  }
-  if (typeof bundle.localCity === "string") saveLocalCity(bundle.localCity);
-
-  if (bundle.settings && typeof bundle.settings === "object") {
-    savePrefs({ ...loadPrefs(), ...bundle.settings });
-  }
+  savePrefs(sanitizePrefs({ ...loadPrefs(), ...bundle.settings }));
 }
 
-/** Remove every key owned by this extension and reload to defaults. */
-export function resetAllData(): void {
+/** Remove every piece of extension-owned data (including API keys). */
+export async function resetAllData(): Promise<void> {
+  await clearAllApiKeys();
+  try {
+    await saveAISettings({ provider: "gemini", models: {} });
+  } catch {
+    /* best effort */
+  }
   try {
     const keys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
@@ -220,6 +253,7 @@ export function resetAllData(): void {
       }
     }
     keys.forEach((k) => localStorage.removeItem(k));
+    clearBackgroundImage();
   } catch {
     /* ignore */
   }

@@ -1,11 +1,14 @@
 {
   "name": "my-news-tab",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "watch": "vite build --watch",
     "preview": "vite preview"
   },

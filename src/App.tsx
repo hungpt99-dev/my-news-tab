@@ -1,37 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Dashboard } from "./components/Dashboard";
-import { NewsFeed } from "./components/NewsFeed";
-import { Sidebar } from "./components/Sidebar";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AIContext } from "./ai/AIContext";
+import { getProvider } from "./ai/providers";
+import { DEFAULT_AI_SETTINGS, loadAISettings, type AISettings } from "./ai/settings";
+import type { KeyedProviderId } from "./ai/types";
+import { FeedView } from "./components/FeedView";
+import { Onboarding, type OnboardingChoice } from "./components/Onboarding";
 import { SavedView } from "./components/SavedView";
-import { SearchView } from "./components/SearchView";
 import { SettingsView } from "./components/SettingsView";
-import { TopBar } from "./components/TopBar";
+import { Sidebar } from "./components/Sidebar";
 import { TopicEditor, type TopicInput } from "./components/TopicEditor";
 import { TopicsView } from "./components/TopicsView";
-import { ProfileBar } from "./components/ProfileBar";
-import { ProfilePicker } from "./components/ProfilePicker";
+import { TopBar } from "./components/TopBar";
+import { I18nContext, createTranslator, type Language } from "./i18n";
 import { randomBackground } from "./services/backgrounds";
-import {
-  buildVietnameseNewsConfig,
-  isVietnamesePrompt,
-  parsePrompt,
-} from "./services/intentParser";
-import {
-  defaultCity,
-  getProfile,
-  seedWidgets,
-  type ProfileId,
-} from "./services/presets";
-import { loadApiKeys, saveApiKeys, type ApiKeys } from "./storage/apiKeyStorage";
-import {
-  loadActiveProfile,
-  loadLocalCity,
-  loadProfileWidgets,
-  saveActiveProfile,
-  saveLocalCity,
-  saveProfileWidgets,
-  type ProfileWidgets,
-} from "./storage/profileStorage";
 import {
   loadBackgroundImage,
   loadPrefs,
@@ -39,199 +20,75 @@ import {
   savePrefs,
   type Prefs,
 } from "./storage/prefsStorage";
-import {
-  addTopic,
-  deleteTopic,
-  updateTopic,
-  useTopicFeeds,
-} from "./storage/readerStore";
-import { clearAllCaches } from "./storage/tabStorage";
-import type { TopicFeed } from "./types/tab";
-import type { GenericMapping, WidgetConfig } from "./types/widget";
+import { addTopic, deleteTopic, updateTopic } from "./storage/readerStore";
+import type { TopicFeed } from "./types/news";
 
 const FONT_ZOOM: Record<Prefs["fontScale"], string> = {
-  small: "0.85",
+  small: "0.9",
   medium: "1",
   large: "1.18",
 };
 
-/** Ensure the active profile has a seeded widget list, seeding from preset if not. */
-function ensureSeeded(map: ProfileWidgets, id: ProfileId, city: string): ProfileWidgets {
-  if (map[id]) return map;
-  return { ...map, [id]: seedWidgets(id, { city }) };
-}
-
 export default function App() {
-  const [apiKeys, setApiKeys] = useState<ApiKeys>(() => loadApiKeys());
   const [prefs, setPrefs] = useState<Prefs>(() => loadPrefs());
-  const [city, setCity] = useState<string>(() => loadLocalCity() || defaultCity());
-
-  const [activeProfile, setActiveProfile] = useState<ProfileId>(() => loadActiveProfile() ?? "custom");
-  const [profileWidgets, setProfileWidgets] = useState<ProfileWidgets>(() => {
-    const initialActive = loadActiveProfile() ?? "custom";
-    const seeded = ensureSeeded(loadProfileWidgets(), initialActive, loadLocalCity() || defaultCity());
-    saveProfileWidgets(seeded);
-    return seeded;
+  const [aiSettings, setAiSettings] = useState<AISettings>(DEFAULT_AI_SETTINGS);
+  const [aiReady, setAiReady] = useState(false);
+  const [background, setBackground] = useState<string>(() => {
+    const stored = loadBackgroundImage();
+    const url = stored ?? randomBackground();
+    if (!stored) saveBackgroundImage(url);
+    return url;
   });
-
-  const [background, setBackground] = useState<string | null>(() => loadBackgroundImage());
-  const [parsing, setParsing] = useState(false);
-  const [settingsPrefill, setSettingsPrefill] = useState<string | undefined>();
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [view, setView] = useState("feed");
-  const [searchQuery, setSearchQuery] = useState("");
   const [refreshToken, setRefreshToken] = useState(0);
-
   const [topicEditorOpen, setTopicEditorOpen] = useState(false);
   const [editingTopic, setEditingTopic] = useState<TopicFeed | null>(null);
-  const topicFeeds = useTopicFeeds();
 
-  const widgets = profileWidgets[activeProfile] ?? [];
+  // Load stored AI provider/model/key flags (key material is read only at call time).
+  useEffect(() => {
+    let active = true;
+    loadAISettings()
+      .then((loaded) => {
+        if (active) setAiSettings(loaded);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  // --- background: paint the stored image instantly, then rotate to a fresh one
+  // A provider is "ready" with a stored key, or on-device Chrome AI for the current language.
+  useEffect(() => {
+    let active = true;
+    const provider = getProvider(aiSettings.provider);
+    const run = async () => {
+      const ok = provider.requiresKey
+        ? Boolean(aiSettings.hasKey[provider.id as KeyedProviderId])
+        : provider.isAvailable
+          ? await provider.isAvailable(prefs.language)
+          : false;
+      if (active) setAiReady(ok);
+    };
+    void run();
+    return () => {
+      active = false;
+    };
+  }, [aiSettings, prefs.language]);
+
   useEffect(() => {
     const style = document.body.style;
-    if (background) {
-      style.backgroundImage = `linear-gradient(rgba(14, 18, 23, 0.88), rgba(14, 18, 23, 0.95)), url("${background}")`;
-      style.backgroundSize = "cover";
-      style.backgroundPosition = "center";
-    } else {
-      style.backgroundImage = "";
-    }
+    style.backgroundImage = `linear-gradient(rgba(14, 18, 23, 0.88), rgba(14, 18, 23, 0.95)), url("${background}")`;
+    style.backgroundSize = "cover";
+    style.backgroundPosition = "center";
   }, [background]);
 
   useEffect(() => {
     document.body.style.zoom = FONT_ZOOM[prefs.fontScale];
   }, [prefs.fontScale]);
 
-  // Keep the current background in a ref so reroll can avoid an immediate repeat.
-  const bgRef = useRef(background);
-  bgRef.current = background;
-
-  const rerollBackground = useCallback((profile: ProfileId) => {
-    const url = randomBackground(profile, bgRef.current ?? undefined);
-    setBackground(url);
-    saveBackgroundImage(url);
-  }, []);
-
-  // Rotate the background once per new-tab load for the active profile's theme.
-  const rotatedRef = useRef(false);
   useEffect(() => {
-    if (rotatedRef.current) return;
-    rotatedRef.current = true;
-    rerollBackground(activeProfile);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // --- widget mutations operate on the active profile's list
-  const setActiveWidgets = useCallback(
-    (updater: (prev: WidgetConfig[]) => WidgetConfig[]) => {
-      setProfileWidgets((prev) => {
-        const next = { ...prev, [activeProfile]: updater(prev[activeProfile] ?? []) };
-        saveProfileWidgets(next);
-        return next;
-      });
-    },
-    [activeProfile],
-  );
-
-  const addWidget = useCallback(
-    async (prompt: string) => {
-      // Pure Vietnamese news request: route straight to Vietnamese sources.
-      // Compound prompts still go through the backend and get post-processed.
-      const compound = /\b(?:and|also)\b|&|,|;/i.test(prompt);
-      if (isVietnamesePrompt(prompt) && !compound) {
-        setActiveWidgets((prev) => [...prev, buildVietnameseNewsConfig(prompt)]);
-        return;
-      }
-      setParsing(true);
-      try {
-        const configs = await parsePrompt(prompt, Object.keys(apiKeys));
-        setActiveWidgets((prev) => [...prev, ...configs]);
-      } finally {
-        setParsing(false);
-      }
-    },
-    [apiKeys, setActiveWidgets],
-  );
-
-  const removeWidget = useCallback(
-    (id: string) => setActiveWidgets((prev) => prev.filter((w) => w.id !== id)),
-    [setActiveWidgets],
-  );
-
-  const reorderWidgets = useCallback(
-    (fromId: string, toId: string) => {
-      setActiveWidgets((prev) => {
-        const from = prev.findIndex((w) => w.id === fromId);
-        const to = prev.findIndex((w) => w.id === toId);
-        if (from < 0 || to < 0 || from === to) return prev;
-        const next = [...prev];
-        const [moved] = next.splice(from, 1);
-        next.splice(to, 0, moved);
-        return next;
-      });
-    },
-    [setActiveWidgets],
-  );
-
-  const handleMappingResolved = useCallback(
-    (id: string, mapping: GenericMapping) =>
-      setActiveWidgets((prev) =>
-        prev.map((w) =>
-          w.id === id && w.type === "generic" ? { ...w, params: { ...w.params, mapping } } : w,
-        ),
-      ),
-    [setActiveWidgets],
-  );
-
-  // Merge a params patch into a widget (used by interactive widgets, e.g. the
-  // watchlist editing its symbols). Persists via setActiveWidgets.
-  const updateWidgetParams = useCallback(
-    (id: string, patch: Record<string, unknown>) =>
-      setActiveWidgets((prev) =>
-        prev.map((w) => (w.id === id ? ({ ...w, params: { ...w.params, ...patch } } as WidgetConfig) : w)),
-      ),
-    [setActiveWidgets],
-  );
-
-  // --- profile switching
-  const selectProfile = useCallback(
-    (id: ProfileId, pickedCity?: string) => {
-      const useCity = pickedCity ?? city;
-      if (pickedCity && id === "local") {
-        setCity(pickedCity);
-        saveLocalCity(pickedCity);
-      }
-      setProfileWidgets((prev) => {
-        // Seed if unseen; for Local, (re)seed whenever a city is explicitly chosen.
-        const needsSeed = !prev[id] || (id === "local" && !!pickedCity);
-        const next = needsSeed ? { ...prev, [id]: seedWidgets(id, { city: useCity }) } : prev;
-        if (needsSeed) saveProfileWidgets(next);
-        return next;
-      });
-      setActiveProfile(id);
-      saveActiveProfile(id);
-      setPickerOpen(false);
-      rerollBackground(id);
-    },
-    [city, rerollBackground],
-  );
-
-  const resetProfile = useCallback(() => {
-    const fresh = seedWidgets(activeProfile, { city });
-    setProfileWidgets((prev) => {
-      const next = { ...prev, [activeProfile]: fresh };
-      saveProfileWidgets(next);
-      return next;
-    });
-  }, [activeProfile, city]);
-
-  // --- settings / keys / prefs
-  const handleSaveKeys = useCallback((keys: ApiKeys) => {
-    setApiKeys(keys);
-    saveApiKeys(keys);
-  }, []);
+    document.documentElement.lang = prefs.language;
+  }, [prefs.language]);
 
   const updatePrefs = useCallback((patch: Partial<Prefs>) => {
     setPrefs((prev) => {
@@ -241,12 +98,24 @@ export default function App() {
     });
   }, []);
 
-  const openSettings = useCallback((prefill?: string) => {
-    setSettingsPrefill(prefill);
-    setView("settings");
-  }, []);
+  const handleOnboardingComplete = useCallback(
+    (choice: OnboardingChoice) => {
+      const now = Date.now();
+      choice.topics.forEach((topic, i) => {
+        addTopic({
+          id: crypto.randomUUID(),
+          title: topic.title,
+          query: topic.query,
+          language: choice.language,
+          region: choice.region,
+          createdAt: now + i,
+        });
+      });
+      updatePrefs({ language: choice.language, region: choice.region, onboarded: true });
+    },
+    [updatePrefs],
+  );
 
-  // --- topics
   const openNewTopic = useCallback(() => {
     setEditingTopic(null);
     setTopicEditorOpen(true);
@@ -265,26 +134,37 @@ export default function App() {
   const handleSaveTopic = useCallback(
     (input: TopicInput) => {
       if (editingTopic) {
-        updateTopic(editingTopic.id, input);
+        updateTopic(editingTopic.id, { title: input.title, query: input.query });
       } else {
         addTopic({
           id: crypto.randomUUID(),
+          title: input.title,
+          query: input.query,
+          language: prefs.language,
+          region: prefs.region,
           createdAt: Date.now(),
-          ...input,
         });
       }
       closeTopicEditor();
     },
-    [editingTopic, closeTopicEditor],
+    [editingTopic, closeTopicEditor, prefs.language, prefs.region],
   );
-
-  const refreshAll = useCallback(() => {
-    clearAllCaches();
-    setRefreshToken((n) => n + 1);
-  }, []);
 
   const handleRemoveTopic = useCallback((id: string) => {
     deleteTopic(id);
+  }, []);
+
+  const refreshAll = useCallback(() => {
+    // Keeps cached articles visible; each feed refreshes in place.
+    setRefreshToken((n) => n + 1);
+  }, []);
+
+  const changeBackground = useCallback(() => {
+    setBackground((prev) => {
+      const url = randomBackground(prev);
+      saveBackgroundImage(url);
+      return url;
+    });
   }, []);
 
   return (
@@ -361,30 +241,10 @@ export default function App() {
         </div>
       </div>
 
-      <ProfileBar
-        onOpenSettings={() => openSettings()}
-        onChangeBackground={() => rerollBackground(activeProfile)}
-        onChangeProfile={() => setPickerOpen(true)}
-        onResetProfile={resetProfile}
-      />
-
-      {topicEditorOpen && (
-        <TopicEditor
-          initial={editingTopic}
-          onSave={handleSaveTopic}
-          onClose={closeTopicEditor}
-        />
-      )}
-
-      {pickerOpen && (
-        <ProfilePicker
-          activeProfile={activeProfile}
-          defaultCity={city}
-          onSelect={selectProfile}
-          onClose={() => setPickerOpen(false)}
-        />
-      )}
-
-    </div>
+        {topicEditorOpen && (
+          <TopicEditor initial={editingTopic} onSave={handleSaveTopic} onClose={closeTopicEditor} />
+        )}
+      </AIContext.Provider>
+    </I18nContext.Provider>
   );
 }

@@ -1,3 +1,7 @@
+import type { TopicFeed } from "./news";
+
+export type { Article, NewsData, TimeRange, TopicFeed } from "./news";
+
 export interface SavedArticle {
   id: string;
   title: string;
@@ -5,16 +9,6 @@ export interface SavedArticle {
   source: string;
   summary?: string;
   savedAt: number;
-}
-
-export interface TopicFeed {
-  id: string;
-  title: string;
-  query: string;
-  sourceMode: "google" | "rss" | "vietnamese";
-  rssFeeds?: string[];
-  viPreferred?: string[];
-  createdAt: number;
 }
 
 export interface FilterState {

@@ -1,86 +1,85 @@
-# TailorTab — Privacy Policy
+# My News Tab — Privacy Policy
 
-_Last updated: October 18, 2026_
+_Last updated: January 2, 2027_
 
-TailorTab ("the Extension") is a Chrome extension that replaces your new tab
-page with a personal dashboard. This policy explains what data the Extension
-handles and where it goes. **We do not have user accounts, we do not show ads, and
-we do not sell or share your data for advertising.**
+My News Tab ("the Extension") replaces Chrome's new tab page with a backend-free,
+multilingual news reader and AI-assisted news search. This policy explains what data
+the Extension handles and where it goes.
+
+**There is no server operated by this project. We have no accounts, no ads, no
+analytics, and we do not collect, sell or share your data.**
 
 ## What stays on your device
 
-The following is stored only in your browser's `localStorage` and never leaves your
-device except as described below:
+The following is stored only in your browser (`chrome.storage.local` for API keys and
+AI preferences; `localStorage` for reader data):
 
-- **Your widgets, profiles, and settings** (which widgets you've added, the active
-  profile, font size, time format/zone, chosen background).
-- **Any API keys you choose to add** in Settings for gated data sources. These are
-  stored locally on your device. When a widget that needs one makes a request, the key
-  is inserted into that request and sent **directly from your browser to the
-  third-party API the key belongs to** — it is never sent to, or seen by, our backend,
-  and we do not log or retain it.
-- **A random device identifier** (a UUID we generate). It is not linked to your
-  identity, email, or any account. It is used solely to apply usage rate limits.
+- **Your topics, language/region preferences, display settings and cache** (topic feeds,
+  saved and read articles, cached summaries, filters, font size, time format/zone,
+  language, region).
+- **API keys you enter** for an AI provider. Keys are stored in
+  `chrome.storage.local` (`ai.keys.v1`). Each key is sent **only to that provider's own
+  domain** when you run a search, summarize an article, or press **Test key**. Keys are
+  never logged and are excluded from exports and imports.
 
-## What is sent to our backend
+## What leaves your browser, and to whom
 
-When you type a prompt into the prompt bar (e.g. "show me Steelers news"), the
-Extension contacts our backend service (hosted on Cloudflare Workers) to:
+The Extension has no backend. Requests go directly from your browser to third parties:
 
-1. **Interpret your prompt** — your prompt text and your device identifier are sent
-   to our backend, which forwards the prompt to **OpenAI** (the gpt-4o-mini model) to
-   convert it into a widget configuration.
-2. **Shape data for agent widgets** — for widgets that pull from a public API, a small
-   **sample of the API response** may be sent to our backend (and on to OpenAI) so it
-   can be formatted for display. The underlying data request itself is made directly
-   from your browser, not by our backend.
+1. **News feeds** — to show news, the Extension fetches public RSS feeds directly:
+   - **Google News RSS** (`news.google.com/rss`) for top stories, topics and search.
+   - **Regional publisher feeds** from the selected region's source pack (e.g. VnExpress,
+     Tuổi Trẻ, Dân Trí, Thanh Niên, Tiền Phong, VietnamNet for Vietnam), only when you
+     have granted that optional host permission.
+   Each provider receives your IP address and the request URL/query, as with any web
+   request.
+2. **Your chosen AI provider** — only when you configure a key or Chrome's built-in AI
+   is available:
+   - **Google Gemini** (`generativelanguage.googleapis.com`)
+   - **OpenAI** (`api.openai.com`)
+   - **OpenRouter** (`openrouter.ai`)
+   - **Chrome built-in AI** — runs on your device using Chrome's built-in model; no
+     network request is made by the Extension for inference.
 
-As with any internet request, our backend receives your device's **IP address**.
+   When you search with AI enabled, the Extension sends your search query, planned
+   keyword queries and the fetched article titles/snippets to that provider to create
+   the search plan, ranking and cited answer. When you click **Summarize**, it sends
+   that article's title, source, date and snippet. The provider receives your IP
+   address, and processes the request under its own terms and privacy policy. Do not
+   search for or summarize sensitive personal information if you do not want it sent
+   to your provider.
 
-Our backend temporarily stores:
-- **Cached prompt interpretations** (~1 hour) keyed by the prompt text, to reduce cost
-  and latency. These are not associated with your device identifier.
-- **Rate-limit counters** (~24 hours) keyed by your device identifier.
+## What we do NOT do
 
-We do not maintain long-term logs that tie prompts to a device, and we do not sell
-this data or use it for advertising.
-
-## Third parties that receive data
-
-- **OpenAI** — receives your prompt text (and, for dynamic widgets, a sample of an
-  API response) to generate the widget. OpenAI processes this under its API terms; by
-  default, API inputs are not used to train its models. Please avoid typing personal
-  or sensitive information into the prompt bar.
-- **Data providers** — to display widgets, the Extension requests data **directly from
-  your browser**, so each provider receives your **IP address** and the query (for
-  example, a city name for weather). This includes the built-in sources — ESPN (sports),
-  Yahoo Finance (stocks), Google News (news), and Open-Meteo (weather) — and any public
-  API the agent sources at your request (for example, Coinbase, Frankfurter, GitHub, or
-  Wikipedia). Each provider has its own privacy practices, which we do not control.
-
-## What we do NOT collect
-
-- No names, emails, or account credentials (there are no accounts).
+- No backend server, no self-hosted proxying, no request to any project-operated host.
+- No accounts, names, emails or credentials.
 - No browsing history, no tracking across sites, no advertising identifiers.
-- No analytics SDKs.
+- No analytics SDKs or telemetry.
+- No API keys in logs, exports or imports.
+- No broad "all sites" permission is requested: install permissions are `storage` and
+  `https://news.google.com/*`; provider and publisher-feed origins are optional and
+  requested only when needed.
 
-## Data retention & deletion
+## Third-party terms
 
-- On-device data: clearing the Extension's data or removing the Extension deletes your
-  widgets, settings, keys, and device identifier from your browser.
-- Backend data: caches and rate-limit counters expire automatically (within ~1 hour
-  and ~24 hours respectively).
+- Your AI provider's terms and data-use policies apply to requests you send with your key.
+- **Google News RSS** is an unofficial feed. Its use is subject to Google's Terms of
+  Service and Google News content policies, which may restrict automated access or
+  redistribution and may change without notice. The Extension does not warrant that
+  any feed will remain available.
 
-## Children
+## Retention and deletion
 
-The Extension is not directed to children under 13 and does not knowingly collect
-data from them.
+- On-device data stays until you clear it in Settings (Reset to defaults), clear the
+  Extension's storage, or remove the Extension.
+- API keys can be removed individually in Settings → AI provider → Remove key.
+- Third parties retain request logs according to their own policies; this project has no
+  ability to access or delete them.
 
 ## Changes
 
-We may update this policy; material changes will be reflected by the "Last updated"
-date above.
+Material changes will be reflected by the "Last updated" date above.
 
 ## Contact
 
-Questions: atinmathur12@gmail.com
+Open an issue at <https://github.com/hungpt99-dev/my-news-tab>.

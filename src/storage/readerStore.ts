@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { isLanguage, regionOption } from "../i18n";
 import type {
   ArticleSummariesStore,
   FilterState,
@@ -9,21 +10,16 @@ import type {
   TopicFeed,
   TopicFeedsStore,
 } from "../types/tab";
-import type { NewsArticle } from "../types/widget";
+import type { Article } from "../types/news";
 import { articleId } from "../utils/articleId";
 import { loadJSON, saveJSON } from "./tabStorage";
 
 /**
  * Shared reader state backed by localStorage (`mynews.*`), exposed through
- * useSyncExternalStore so every News widget, topic feed, Saved view and Search
- * stays in sync without prop drilling or a context provider.
+ * useSyncExternalStore so every feed, Saved view and search stays in sync.
  */
 
-export const DEFAULT_FILTER: FilterState = {
-  readFilter: "all",
-  sourceFilter: [],
-  sortBy: "newest",
-};
+export const DEFAULT_FILTER: FilterState = { readFilter: "all", sourceFilter: [], sortBy: "newest" };
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
@@ -32,7 +28,7 @@ function emit(): void {
   for (const l of listeners) l();
 }
 
-function subscribe(listener: Listener): () => void {
+function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -66,15 +62,43 @@ function savedStore(): SavedArticlesStore {
 
 function summariesStore(): ArticleSummariesStore {
   const s = loadStore<ArticleSummariesStore>("articleSummaries", { v: 1, map: {} });
-  return {
-    v: 1,
-    map: s.map && typeof s.map === "object" ? (s.map as Record<string, string>) : {},
-  };
+  const map: Record<string, string> = {};
+  if (s.map && typeof s.map === "object") {
+    for (const [k, v] of Object.entries(s.map as Record<string, unknown>)) {
+      if (typeof v === "string" && v) map[k] = v;
+    }
+  }
+  return { v: 1, map };
+}
+
+/** Accept only well-formed topic feeds; migrate legacy ones (drop sourceMode). */
+export function sanitizeTopicFeed(raw: unknown): TopicFeed | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.id !== "string" || !obj.id.trim()) return null;
+  const query = typeof obj.query === "string" ? obj.query.trim() : "";
+  const title =
+    typeof obj.title === "string" && obj.title.trim() ? obj.title.trim().slice(0, 120) : query.slice(0, 80);
+  if (!title && !query) return null;
+  const legacyMode = obj.sourceMode;
+  const inferredLanguage = legacyMode === "vietnamese" ? "vi" : undefined;
+  const language = isLanguage(obj.language) ? obj.language : (inferredLanguage ?? ("en" as const));
+  const regionRaw =
+    typeof obj.region === "string" && regionOption(obj.region).code === obj.region
+      ? obj.region
+      : legacyMode === "vietnamese"
+        ? "VN"
+        : "US";
+  const createdAt = typeof obj.createdAt === "number" && Number.isFinite(obj.createdAt) ? obj.createdAt : 0;
+  return { id: obj.id, title: title || query, query, language, region: regionRaw, createdAt };
 }
 
 function topicsStore(): TopicFeedsStore {
   const s = loadStore<TopicFeedsStore>("topicFeeds", { v: 1, feeds: [] });
-  return { v: 1, feeds: Array.isArray(s.feeds) ? s.feeds.filter((x) => x && typeof x.id === "string") : [] };
+  const feeds = Array.isArray(s.feeds)
+    ? s.feeds.map(sanitizeTopicFeed).filter((f): f is TopicFeed => f !== null)
+    : [];
+  return { v: 1, feeds };
 }
 
 function filtersStore(): FiltersStore {
@@ -99,7 +123,6 @@ function reloadFromStorage(): void {
   filters = filtersStore().byWidget;
 }
 
-// Cross-tab sync.
 if (typeof window !== "undefined") hookStorage();
 
 // ---- actions ----
@@ -126,7 +149,7 @@ export function markAllRead(ids: string[]): void {
   emit();
 }
 
-export function saveArticle(article: NewsArticle, summary?: string): void {
+export function saveArticle(article: Article, summary?: string): void {
   const id = articleId(article);
   if (savedItems.some((s) => s.id === id)) return;
   const item: SavedArticle = {
@@ -149,6 +172,7 @@ export function unsaveArticle(id: string): void {
   emit();
 }
 
+/** Store a successful AI summary. Only call with a validated, successful result. */
 export function setSummary(id: string, text: string): void {
   if (!text) return;
   if (summaries[id] === text) return;
@@ -162,6 +186,7 @@ export function getSummary(id: string): string | undefined {
 }
 
 export function addTopic(feed: TopicFeed): void {
+  if (topicFeeds.some((f) => f.id === feed.id)) return;
   topicFeeds = [...topicFeeds, feed];
   saveJSON("topicFeeds", { v: 1, feeds: topicFeeds } satisfies TopicFeedsStore);
   emit();
@@ -190,6 +215,31 @@ export function setFilter(widgetId: string, patch: Partial<FilterState>): void {
   emit();
 }
 
+/** Replace all reader stores (used by import apply). */
+export function replaceReaderStores(next: {
+  readIds: string[];
+  savedItems: SavedArticle[];
+  summaries: Record<string, string>;
+  topicFeeds: TopicFeed[];
+  filters: Record<string, FilterState>;
+}): void {
+  readIds = next.readIds;
+  savedItems = next.savedItems;
+  summaries = next.summaries;
+  topicFeeds = next.topicFeeds;
+  filters = next.filters;
+  saveJSON("readArticles", { v: 1, ids: readIds } satisfies ReadArticlesStore);
+  saveJSON("savedArticles", { v: 1, items: savedItems } satisfies SavedArticlesStore);
+  saveJSON("articleSummaries", { v: 1, map: summaries } satisfies ArticleSummariesStore);
+  saveJSON("topicFeeds", { v: 1, feeds: topicFeeds } satisfies TopicFeedsStore);
+  saveJSON("filters", { v: 1, byWidget: filters } satisfies FiltersStore);
+  emit();
+}
+
+export function getReaderSnapshot() {
+  return { readIds, savedItems, summaries, topicFeeds, filters };
+}
+
 // ---- hooks ----
 
 export function useReadIds(): string[] {
@@ -209,5 +259,9 @@ export function useTopicFeeds(): TopicFeed[] {
 }
 
 export function useFilterState(widgetId: string): FilterState {
-  return useSyncExternalStore(subscribe, () => filters[widgetId] ?? DEFAULT_FILTER, () => filters[widgetId] ?? DEFAULT_FILTER);
+  return useSyncExternalStore(
+    subscribe,
+    () => filters[widgetId] ?? DEFAULT_FILTER,
+    () => filters[widgetId] ?? DEFAULT_FILTER,
+  );
 }
