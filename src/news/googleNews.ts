@@ -1,5 +1,6 @@
-import { regionOption, type Language } from "../i18n";
+import type { ContentLanguage } from "../i18n";
 import type { Article, TimeRange } from "../types/news";
+import { resolveGoogleNewsEdition } from "./editions";
 import { parseFeedXml, stripSourceSuffix } from "./rss";
 
 export const GOOGLE_NEWS_ORIGIN = "https://news.google.com/*";
@@ -13,17 +14,14 @@ const WHEN_BY_RANGE: Record<TimeRange, string> = {
 
 export interface GoogleNewsQuery {
   query: string;
-  language: Language;
+  language: ContentLanguage;
   region: string;
   timeRange?: TimeRange;
 }
 
-/** Build a Google News RSS URL for a query (or top stories when empty) and locale. */
+/** Build a Google News RSS URL using the supported-edition table for (language, region). */
 export function buildGoogleNewsUrl({ query, language, region, timeRange = "any" }: GoogleNewsQuery): string {
-  const gl = regionOption(region).gl;
-  // The selected UI language drives the edition language; the selected region drives the edition country.
-  const hl = language;
-  const ceid = `${gl}:${language}`;
+  const { hl, gl, ceid } = resolveGoogleNewsEdition(language, region);
   const trimmed = query.trim();
   const when = WHEN_BY_RANGE[timeRange];
   const q = [trimmed, when].filter(Boolean).join(" ");

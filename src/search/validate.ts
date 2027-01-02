@@ -139,14 +139,26 @@ export function validateRanking(raw: unknown, count: number): number[] {
   return ordered;
 }
 
-/** Remove citation markers that point outside the fetched article list. */
+/**
+ * Remove citation numbers that point outside the fetched article list.
+ * Handles single [1] and grouped markers like [1, 3]; invalid numbers inside a
+ * group are dropped and an empty group is removed.
+ */
 export function sanitizeAnswerText(text: string, count: number): { text: string; markers: number[] } {
   const markers: number[] = [];
-  const cleaned = text.replace(/ ?\[(\d+)\]/g, (match, digits: string) => {
-    const n = Number(digits);
-    if (!Number.isInteger(n) || n < 1 || n > count) return "";
-    if (!markers.includes(n)) markers.push(n);
-    return match;
+  const cleaned = text.replace(/ ?\[([ \t]*\d+(?:[ \t]*,[ \t]*\d+)*[ \t]*)\]/g, (match, inner: string) => {
+    const rawNumbers = inner.split(",").map((part) => part.trim());
+    const valid: string[] = [];
+    for (const digits of rawNumbers) {
+      const n = Number(digits);
+      if (!/^\d+$/.test(digits) || !Number.isInteger(n) || n < 1 || n > count) continue;
+      valid.push(String(n));
+      if (!markers.includes(n)) markers.push(n);
+    }
+    if (valid.length === 0) return "";
+    if (rawNumbers.length === 1) return match;
+    const leading = match.startsWith(" ") ? " " : "";
+    return `${leading}[${valid.join(", ")}]`;
   });
   return { text: cleaned.replace(/[ \t]+\n/g, "\n").replace(/ {2,}/g, " ").trim(), markers };
 }

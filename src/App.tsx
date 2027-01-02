@@ -16,6 +16,7 @@ import { I18nContext, createTranslator, type Language } from "./i18n";
 import { randomBackground } from "./services/backgrounds";
 import { packOriginsForRegion } from "./sources/packs";
 import {
+  defaultNewsLanguages,
   loadBackgroundImage,
   loadPrefs,
   saveBackgroundImage,
@@ -113,7 +114,12 @@ export default function App() {
           createdAt: now + i,
         });
       });
-      updatePrefs({ language: choice.language, region: choice.region, onboarded: true });
+      updatePrefs({
+        language: choice.language,
+        region: choice.region,
+        newsLanguages: defaultNewsLanguages(choice.language, choice.region),
+        onboarded: true,
+      });
     },
     [updatePrefs],
   );
@@ -142,7 +148,7 @@ export default function App() {
           id: crypto.randomUUID(),
           title: input.title,
           query: input.query,
-          language: prefs.language,
+          language: prefs.newsLanguages[0] ?? prefs.language,
           region: prefs.region,
           createdAt: Date.now(),
         });
@@ -174,10 +180,11 @@ export default function App() {
     () => ({
       language: prefs.language,
       region: prefs.region,
+      newsLanguages: prefs.newsLanguages,
       setLanguage: (language: Language) => updatePrefs({ language }),
       t,
     }),
-    [prefs.language, prefs.region, t, updatePrefs],
+    [prefs.language, prefs.region, prefs.newsLanguages, t, updatePrefs],
   );
   const aiValue = useMemo(
     () => ({ settings: aiSettings, ready: aiReady, setSettings: setAiSettings }),
@@ -216,6 +223,7 @@ export default function App() {
                     onNewTopic={openNewTopic}
                     onEditTopic={openEditTopic}
                     onDeleteTopic={handleRemoveTopic}
+                    onOpenSettings={() => setView("settings")}
                   />
                 )}
                 {view === "topics" && (
