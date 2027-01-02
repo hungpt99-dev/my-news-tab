@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { parseFeedXml, stripSourceSuffix, toIsoDate } from "./rss";
+import { parseGoogleNewsXml } from "./googleNews";
+
+describe("parseFeedXml", () => {
+  it("parses RSS items with CDATA, entities and description HTML", () => {
+    const xml = `<rss version="2.0"><channel>
+      <item>
+        <title><![CDATA[AI rules & <b>policy</b>]]></title>
+        <link>https://example.com/a?utm_source=x</link>
+        <source>Example News</source>
+        <pubDate>Mon, 01 Jan 2027 10:00:00 GMT</pubDate>
+        <description><![CDATA[<p>Hello &amp; <b>world</b></p>]]></description>
+      </item>
+      <item><title></title><link>https://example.com/empty</link></item>
+    </channel></rss>`;
+    const articles = parseFeedXml(xml, "Fallback");
+    expect(articles).toHaveLength(1);
+    expect(articles[0]).toMatchObject({
+      title: "AI rules & policy",
+      url: "https://example.com/a?utm_source=x",
+      source: "Example News",
+      publishedAt: "2027-01-01T10:00:00.000Z",
+      description: "Hello & world",
+    });
+  });
+
+  it("uses the fallback source and empty date when missing or invalid", () => {
+    const xml = `<rss><channel><item><title>Story</title><link>https://example.com/s</link><pubDate>not a date</pubDate></item></channel></rss>`;
+    const [article] = parseFeedXml(xml, "Direct Feed");
+    expect(article.source).toBe("Direct Feed");
+    expect(article.publishedAt).toBe("");
+    expect(article.description).toBeUndefined();
+  });
+
+  it("parses Atom entries with href links and published dates", () => {
+    const xml = `<feed xmlns="http://www.w3.org/2005/Atom">
+      <entry>
+        <title>Atom story</title>
+        <link rel="alternate" href="https://example.org/atom-story"/>
+        <published>2027-01-02T08:30:00Z</published>
+        <summary>Short summary</summary>
+      </entry>
+    </feed>`;
+    const [article] = parseFeedXml(xml, "Atom Feed");
+    expect(article.title).toBe("Atom story");
+    expect(article.url).toBe("https://example.org/atom-story");
+    expect(article.publishedAt).toBe("2027-01-02T08:30:00.000Z");
+    expect(article.description).toBe("Short summary");
+  });
+
+  it("returns [] for malformed XML and empty input", () => {
+    expect(parseFeedXml("<rss><channel><item>", "X")).toEqual([]);
+    expect(parseFeedXml("", "X")).toEqual([]);
+    expect(parseFeedXml("   ", "X")).toEqual([]);
+  });
+});
+
+describe("Google News parsing", () => {
+  it("strips the trailing publisher suffix from titles", () => {
+    const xml = `<rss><channel><item>
+      <title>Big story - VnExpress</title>
+      <link>https://news.google.com/rss/articles/abc</link>
+      <source>VnExpress</source>
+      <pubDate>Fri, 01 Jan 2027 09:00:00 GMT</pubDate>
+    </item></channel></rss>`;
+    const [article] = parseGoogleNewsXml(xml);
+    expect(article.title).toBe("Big story");
+    expect(article.source).toBe("VnExpress");
+  });
+
+  it("keeps titles that do not end with the source suffix", () => {
+    expect(stripSourceSuffix("Story - Other", "VnExpress")).toBe("Story - Other");
+    expect(stripSourceSuffix("Story - VnExpress", "VnExpress")).toBe("Story");
+  });
+
+  it("normalizes dates or returns empty", () => {
+    expect(toIsoDate("2027-01-02T00:00:00Z")).toBe("2027-01-02T00:00:00.000Z");
+    expect(toIsoDate("garbage")).toBe("");
+    expect(toIsoDate(null)).toBe("");
+  });
+});

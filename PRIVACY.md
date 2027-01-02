@@ -1,95 +1,85 @@
 # My News Tab — Privacy Policy
 
-_Last updated: January 1, 2027_
+_Last updated: January 2, 2027_
 
-My News Tab is a Chrome extension that replaces your new tab page with a personal
-dashboard and news reader. This policy explains what data the Extension handles and
-where it goes. **We do not have user accounts, we do not show ads, we do not use
-analytics, and we do not operate a backend server.** This fork is based on TailorTab
-by atinm12; see [`NOTICE`](NOTICE).
+My News Tab ("the Extension") replaces Chrome's new tab page with a backend-free,
+multilingual news reader and AI-assisted news search. This policy explains what data
+the Extension handles and where it goes.
+
+**There is no server operated by this project. We have no accounts, no ads, no
+analytics, and we do not collect, sell or share your data.**
 
 ## What stays on your device
 
-The following is stored in your browser and never leaves your device except as
-described below:
+The following is stored only in your browser (`chrome.storage.local` for API keys and
+AI preferences; `localStorage` for reader data):
 
-- **Your widgets, profiles, and settings** (which widgets you've added, the active
-  profile, font size, time format/zone, chosen background).
-- **Reader data** — read articles, saved articles, topic feeds, summaries, filters,
-  and cached widget payloads in `localStorage`.
-- **Your OpenAI API key** — stored in `chrome.storage.local` under
-  `mynews.openaiApiKey`. Only the Extension's background service worker reads it to
-  call OpenAI. It is never logged, shown back to the page, exported with your data,
-  or written to caches.
-- **Optional third-party API keys** you add in Settings for gated data sources —
-  stored locally in `localStorage`. Their values are attached only to the specific
-  direct request that references them and are never sent to OpenAI or included in
-  exports. The prompt-parsing request may include only the key names you chose.
-- **A short-lived prompt parse cache** in `chrome.storage.session` for up to one hour
-  so repeated prompts do not need to be paid for twice. It contains model output,
-  not your API key, and is cleared when the key is saved or deleted.
+- **Your topics, language/region preferences, display settings and cache** (topic feeds,
+  saved and read articles, cached summaries, filters, font size, time format/zone,
+  language, region).
+- **API keys you enter** for an AI provider. Keys are stored in
+  `chrome.storage.local` (`ai.keys.v1`). Each key is sent **only to that provider's own
+  domain** when you run a search, summarize an article, or press **Test key**. Keys are
+  never logged and are excluded from exports and imports.
 
-The previous anonymous device identifier used for server rate limiting is no longer
-generated and is removed from local storage on startup.
+## What leaves your browser, and to whom
 
-## Data sent to OpenAI
+The Extension has no backend. Requests go directly from your browser to third parties:
 
-There is **no backend server**. When you use AI features, the Extension's background
-service worker sends requests **directly to OpenAI** (`https://api.openai.com`) using
-your own API key:
+1. **News feeds** — to show news, the Extension fetches public RSS feeds directly:
+   - **Google News RSS** (`news.google.com/rss`) for top stories, topics and search.
+   - **Regional publisher feeds** from the selected region's source pack (e.g. VnExpress,
+     Tuổi Trẻ, Dân Trí, Thanh Niên, Tiền Phong, VietnamNet for Vietnam), only when you
+     have granted that optional host permission.
+   Each provider receives your IP address and the request URL/query, as with any web
+   request.
+2. **Your chosen AI provider** — only when you configure a key or Chrome's built-in AI
+   is available:
+   - **Google Gemini** (`generativelanguage.googleapis.com`)
+   - **OpenAI** (`api.openai.com`)
+   - **OpenRouter** (`openrouter.ai`)
+   - **Chrome built-in AI** — runs on your device using Chrome's built-in model; no
+     network request is made by the Extension for inference.
 
-1. **Prompt parsing** — your prompt text and the names (not values) of any saved
-   third-party API keys are sent to OpenAI to turn your request into widget settings.
-2. **Widget shaping** — for widgets that pull from a public API, a small sample of
-   the API response is sent to OpenAI so it can choose how to format the data. The
-   underlying data request is made directly from your browser.
-3. **Article summaries** — the article title, URL, RSS description, and, when the
-   article's host is already permitted, plain text extracted from the article page
-   are sent to OpenAI. Fetched pages are treated as untrusted data and stripped to
-   plain text; their HTML is never rendered or executed.
+   When you search with AI enabled, the Extension sends your search query, planned
+   keyword queries and the fetched article titles/snippets to that provider to create
+   the search plan, ranking and cited answer. When you click **Summarize**, it sends
+   that article's title, source, date and snippet. The provider receives your IP
+   address, and processes the request under its own terms and privacy policy. Do not
+   search for or summarize sensitive personal information if you do not want it sent
+   to your provider.
 
-OpenAI processes these requests under its API terms and privacy policy. By default,
-OpenAI API inputs are not used to train its models. You pay OpenAI directly for your
-usage and should set a spending limit on your API key. Please avoid typing personal
-or sensitive information into the prompt bar.
+## What we do NOT do
 
-## Direct requests to data providers
-
-To display widgets, the Extension requests data **directly from your browser or
-service worker**, so each provider receives your IP address and the relevant query.
-This includes the built-in sources — Google News (news), VnExpress, Tuổi Trẻ, Dân Trí,
-Thanh Niên, VietnamNet, Tiền Phong, Yahoo Finance (stocks), ESPN (sports), Open-Meteo
-and Open-Meteo geocoding (weather), ZenQuotes (daily quote) — and any public API or
-RSS feed you configure. Article page text for summaries is fetched only when the
-article origin is already permitted. Each provider has its own privacy practices,
-which we do not control.
-
-## What we do NOT collect
-
-- No names, emails, or account credentials for this Extension (there are no accounts).
+- No backend server, no self-hosted proxying, no request to any project-operated host.
+- No accounts, names, emails or credentials.
 - No browsing history, no tracking across sites, no advertising identifiers.
-- No analytics SDKs.
-- No server-side prompt logs, rate-limit counters, or device identifiers.
+- No analytics SDKs or telemetry.
+- No API keys in logs, exports or imports.
+- No broad "all sites" permission is requested: install permissions are `storage` and
+  `https://news.google.com/*`; provider and publisher-feed origins are optional and
+  requested only when needed.
 
-## Data retention & deletion
+## Third-party terms
 
-- **On-device data:** Settings → Data → Reset to defaults clears local reader data,
-  third-party API keys, and the saved OpenAI key. Removing the Extension also deletes
-  its `localStorage`, `chrome.storage.local`, and `chrome.storage.session` data.
-- **OpenAI data:** requests are processed under OpenAI's policies. The Extension does
-  not keep copies of model responses beyond the local reader summary/mapping caches
-  and the 1-hour session parse cache described above.
+- Your AI provider's terms and data-use policies apply to requests you send with your key.
+- **Google News RSS** is an unofficial feed. Its use is subject to Google's Terms of
+  Service and Google News content policies, which may restrict automated access or
+  redistribution and may change without notice. The Extension does not warrant that
+  any feed will remain available.
 
-## Children
+## Retention and deletion
 
-The Extension is not directed to children under 13 and does not knowingly collect
-data from them.
+- On-device data stays until you clear it in Settings (Reset to defaults), clear the
+  Extension's storage, or remove the Extension.
+- API keys can be removed individually in Settings → AI provider → Remove key.
+- Third parties retain request logs according to their own policies; this project has no
+  ability to access or delete them.
 
 ## Changes
 
-We may update this policy; material changes will be reflected by the "Last updated"
-date above.
+Material changes will be reflected by the "Last updated" date above.
 
 ## Contact
 
-Questions: open an issue at https://github.com/hungpt99-dev/my-news-tab/issues.
+Open an issue at <https://github.com/hungpt99-dev/my-news-tab>.

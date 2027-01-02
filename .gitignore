@@ -6,10 +6,6 @@ dist
 *.tsbuildinfo
 .claude/
 
-# Real API keys / local secrets — never commit
+# Local real API keys / secrets — never commit
 src/config.ts
-.dev.vars
 .env
-
-# Local build / environment files
-

@@ -1,43 +1,71 @@
+import {
+  REGIONS,
+  detectLanguage,
+  detectRegion,
+  isLanguage,
+  type Language,
+} from "../i18n";
+
 export type FontScale = "small" | "medium" | "large";
 
 export interface Prefs {
-  /** The description used to generate the current background, if any. */
-  backgroundPrompt: string | null;
+  language: Language;
+  /** Region code from REGIONS, e.g. "US", "VN". */
+  region: string;
   fontScale: FontScale;
-  /** false = 24-hour (military) time */
+  /** false = 24-hour */
   hour12: boolean;
   /** "auto" = browser's local zone, otherwise an IANA zone like "America/New_York" */
   timeZone: string;
+  /** False until onboarding (language, region, topics) is completed. */
+  onboarded: boolean;
 }
 
-export const DEFAULT_PREFS: Prefs = {
-  backgroundPrompt: null,
-  fontScale: "medium",
-  hour12: true,
-  timeZone: "auto",
-};
+export function defaultPrefs(): Prefs {
+  const language = detectLanguage();
+  return {
+    language,
+    region: detectRegion(language),
+    fontScale: "medium",
+    hour12: true,
+    timeZone: "auto",
+    onboarded: false,
+  };
+}
 
 const PREFS_KEY = "smart-homepage.prefs.v1";
-// The generated background (a sizable data URL) is stored under its own key so
-// prefs reads/writes stay cheap.
 const BG_KEY = "smart-homepage.background.v1";
+
+/** Sanitize arbitrary stored/imported prefs; unknown fields are dropped. */
+export function sanitizePrefs(raw: unknown): Prefs {
+  const base = defaultPrefs();
+  if (!raw || typeof raw !== "object") return base;
+  const obj = raw as Record<string, unknown>;
+  const language = isLanguage(obj.language) ? obj.language : base.language;
+  const region =
+    typeof obj.region === "string" && REGIONS.some((r) => r.code === obj.region)
+      ? obj.region
+      : detectRegion(language);
+  return {
+    language,
+    region,
+    fontScale:
+      obj.fontScale === "small" || obj.fontScale === "medium" || obj.fontScale === "large"
+        ? obj.fontScale
+        : base.fontScale,
+    hour12: typeof obj.hour12 === "boolean" ? obj.hour12 : base.hour12,
+    timeZone: typeof obj.timeZone === "string" && obj.timeZone.trim() ? obj.timeZone : base.timeZone,
+    onboarded: typeof obj.onboarded === "boolean" ? obj.onboarded : base.onboarded,
+  };
+}
 
 export function loadPrefs(): Prefs {
   try {
     const raw = localStorage.getItem(PREFS_KEY);
-    if (!raw) return DEFAULT_PREFS;
-    const parsed = JSON.parse(raw);
-    return {
-      backgroundPrompt:
-        typeof parsed.backgroundPrompt === "string" ? parsed.backgroundPrompt : null,
-      fontScale: ["small", "medium", "large"].includes(parsed.fontScale)
-        ? parsed.fontScale
-        : "medium",
-      hour12: typeof parsed.hour12 === "boolean" ? parsed.hour12 : true,
-      timeZone: typeof parsed.timeZone === "string" ? parsed.timeZone : "auto",
-    };
+    if (!raw) return defaultPrefs();
+    return sanitizePrefs(JSON.parse(raw));
   } catch {
-    return DEFAULT_PREFS;
+    return defaultPrefs();
   }
 }
 

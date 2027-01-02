@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { intlLocale, useI18n, type Translate } from "../i18n";
 
 interface Props {
   hour12: boolean;
@@ -6,14 +7,15 @@ interface Props {
   timeZone: string;
 }
 
-function greeting(hour: number): string {
-  if (hour < 5) return "Good night";
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+function greeting(hour: number, t: Translate): string {
+  if (hour < 5) return t("greeting.night");
+  if (hour < 12) return t("greeting.morning");
+  if (hour < 18) return t("greeting.afternoon");
+  return t("greeting.evening");
 }
 
 export function Clock({ hour12, timeZone }: Props) {
+  const { language, region, t } = useI18n();
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -22,16 +24,16 @@ export function Clock({ hour12, timeZone }: Props) {
   }, []);
 
   const tz = timeZone === "auto" ? undefined : timeZone;
+  const locale = intlLocale(language, region);
 
-  // Greeting follows the displayed zone, not the machine's.
   const hourInZone = Number(
-    new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: tz }).format(now),
+    new Intl.DateTimeFormat(locale, { hour: "numeric", hour12: false, timeZone: tz }).format(now),
   );
 
   return (
     <header className="clock">
       <h1 className="clock-time">
-        {now.toLocaleTimeString([], {
+        {now.toLocaleTimeString(locale, {
           hour: hour12 ? "numeric" : "2-digit",
           minute: "2-digit",
           hour12,
@@ -39,8 +41,8 @@ export function Clock({ hour12, timeZone }: Props) {
         })}
       </h1>
       <p className="clock-greeting">
-        {greeting(hourInZone)} ·{" "}
-        {now.toLocaleDateString([], {
+        {greeting(hourInZone, t)} ·{" "}
+        {now.toLocaleDateString(locale, {
           weekday: "long",
           month: "long",
           day: "numeric",

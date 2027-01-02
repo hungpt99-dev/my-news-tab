@@ -1,3 +1,5 @@
+import { useI18n, type TranslationKey } from "../i18n";
+
 interface Props {
   active: string;
   onSelect: (v: string) => void;
@@ -5,11 +7,11 @@ interface Props {
 
 type IconName = "feed" | "topics" | "saved" | "settings";
 
-const items: { id: IconName; label: string }[] = [
-  { id: "feed", label: "Feed" },
-  { id: "topics", label: "Topics" },
-  { id: "saved", label: "Saved" },
-  { id: "settings", label: "Settings" },
+const items: { id: IconName; labelKey: TranslationKey }[] = [
+  { id: "feed", labelKey: "nav.feed" },
+  { id: "topics", labelKey: "nav.topics" },
+  { id: "saved", labelKey: "nav.saved" },
+  { id: "settings", labelKey: "nav.settings" },
 ];
 
 function Icon({ name }: { name: IconName }) {
@@ -17,13 +19,7 @@ function Icon({ name }: { name: IconName }) {
     case "feed":
       return (
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-          <path
-            d="M4 5.5h16M4 12h16M4 18.5h10"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
+          <path d="M4 5.5h16M4 12h16M4 18.5h10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
       );
     case "topics":
@@ -66,30 +62,34 @@ function Icon({ name }: { name: IconName }) {
 }
 
 export function Sidebar({ active, onSelect }: Props) {
+  const { t } = useI18n();
   return (
-    <aside className="sidebar" aria-label="Primary navigation">
-      <div className="sidebar-logo" title="My News Tab">
+    <aside className="sidebar" aria-label={t("nav.primary")}>
+      <div className="sidebar-logo" title={t("app.name")}>
         <span className="logo-mark" aria-hidden>
           N
         </span>
-        <span className="logo-text">My News Tab</span>
+        <span className="logo-text">{t("app.name")}</span>
       </div>
       <nav className="sidebar-nav">
-        {items.map((it) => (
-          <button
-            key={it.id}
-            type="button"
-            className={`sidebar-item ${active === it.id ? "active" : ""}`}
-            onClick={() => onSelect(it.id)}
-            aria-current={active === it.id ? "page" : undefined}
-            title={it.label}
-          >
-            <span className="sidebar-icon">
-              <Icon name={it.id} />
-            </span>
-            <span className="sidebar-label">{it.label}</span>
-          </button>
-        ))}
+        {items.map((it) => {
+          const label = t(it.labelKey);
+          return (
+            <button
+              key={it.id}
+              type="button"
+              className={`sidebar-item ${active === it.id ? "active" : ""}`}
+              onClick={() => onSelect(it.id)}
+              aria-current={active === it.id ? "page" : undefined}
+              title={label}
+            >
+              <span className="sidebar-icon">
+                <Icon name={it.id} />
+              </span>
+              <span className="sidebar-label">{label}</span>
+            </button>
+          );
+        })}
       </nav>
     </aside>
   );

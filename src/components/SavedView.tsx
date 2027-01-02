@@ -1,30 +1,26 @@
 import { useMemo } from "react";
+import { useI18n } from "../i18n";
+import { markRead, unsaveArticle, useReadIds, useSavedArticles, useSummaries } from "../storage/readerStore";
+import type { Article } from "../types/news";
 import { ArticleCard } from "./ArticleCard";
-import {
-  markRead,
-  unsaveArticle,
-  useReadIds,
-  useSavedArticles,
-  useSummaries,
-} from "../storage/readerStore";
 
 interface Props {
   onGoFeed?: () => void;
 }
 
 export function SavedView({ onGoFeed }: Props) {
+  const { t } = useI18n();
   const items = useSavedArticles();
   const readIds = useReadIds();
   const summaries = useSummaries();
-
   const readSet = useMemo(() => new Set(readIds), [readIds]);
 
   return (
     <div className="saved-view">
       <div className="view-head">
         <div>
-          <h1>Saved</h1>
-          <p>Articles you bookmarked to read later.</p>
+          <h1>{t("saved.heading")}</h1>
+          <p>{t("saved.subtitle")}</p>
         </div>
       </div>
       {items.length === 0 ? (
@@ -32,18 +28,18 @@ export function SavedView({ onGoFeed }: Props) {
           <div className="empty-icon" aria-hidden>
             🔖
           </div>
-          <p>Nothing saved yet.</p>
-          <p className="empty-hint">Tap the bookmark icon on any article to keep it here.</p>
+          <p>{t("saved.empty")}</p>
+          <p className="empty-hint">{t("saved.emptyHint")}</p>
           {onGoFeed && (
             <button className="btn-primary" onClick={onGoFeed}>
-              Browse feed
+              {t("saved.browse")}
             </button>
           )}
         </div>
       ) : (
         <ul className="news-list saved-list">
           {items.map((a) => {
-            const article = {
+            const article: Article = {
               title: a.title,
               url: a.url,
               source: a.source,

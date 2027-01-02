@@ -1,0 +1,105 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { getApiKey, saveApiKey } from "../ai/settings";
+import { getReaderSnapshot, replaceReaderStores, addTopic, setSummary, saveArticle } from "../storage/readerStore";
+import { MAX_EXPORT_BYTES, applyImport, exportData, parseExportFile } from "./dataTransfer";
+
+const validBundle = {
+  app: "my-news-tab",
+  v: 2,
+  exportedAt: "2027-01-02T00:00:00.000Z",
+  topicFeeds: [
+    { id: "t1", title: "Công nghệ", query: "công nghệ", language: "vi", region: "VN", createdAt: 100 },
+  ],
+  savedArticles: [
+    { id: "https://example.com/a", title: "A", url: "https://example.com/a", source: "Src", savedAt: 123 },
+  ],
+  readArticles: ["https://example.com/a"],
+  articleSummaries: { "https://example.com/a": "Short summary" },
+  filters: { t1: { readFilter: "unread", sourceFilter: ["Src"], sortBy: "source" } },
+  settings: { language: "ja", region: "JP", fontScale: "large", hour12: false, timeZone: "UTC", onboarded: true },
+};
+
+beforeEach(() => {
+  replaceReaderStores({ readIds: [], savedItems: [], summaries: {}, topicFeeds: [], filters: {} });
+});
+
+describe("parseExportFile", () => {
+  it("accepts a valid bundle and copies only whitelisted fields", () => {
+    const raw = { ...validBundle, apiKeys: { gemini: "SECRET_KEY" }, unknownWidget: { type: "stocks" } };
+    const { bundle, error } = parseExportFile(JSON.stringify(raw));
+    expect(error).toBeUndefined();
+    expect(bundle).toBeDefined();
+    expect(bundle!.topicFeeds).toHaveLength(1);
+    expect(bundle!.settings.language).toBe("ja");
+    expect(JSON.stringify(bundle)).not.toContain("SECRET_KEY");
+    expect(Object.keys(bundle!)).not.toContain("apiKeys");
+  });
+
+  it("rejects invalid JSON, non-objects, wrong app and unsupported versions", () => {
+    expect(parseExportFile("{nope").error).toBe("invalid_json");
+    expect(parseExportFile("[]").error).toBe("not_object");
+    expect(parseExportFile('"text"').error).toBe("not_object");
+    expect(parseExportFile(JSON.stringify({ ...validBundle, app: "other" })).error).toBe("wrong_app");
+    expect(parseExportFile(JSON.stringify({ ...validBundle, v: 99 })).error).toBe("unsupported_version");
+    expect(parseExportFile(JSON.stringify({ ...validBundle, v: "2" })).error).toBe("unsupported_version");
+  });
+
+  it("rejects malformed nested data", () => {
+    const bad = (patch: Record<string, unknown>) => parseExportFile(JSON.stringify({ ...validBundle, ...patch })).error;
+    expect(bad({ topicFeeds: "nope" })).toBe("invalid_data");
+    expect(bad({ topicFeeds: [{ id: 1 }] })).toBe("invalid_data");
+    expect(bad({ topicFeeds: [{ id: "x", title: "x", query: "", language: "xx", region: "US" }] })).toBe("invalid_data");
+    expect(bad({ topicFeeds: [{ id: "x", title: "x", query: "", language: "en", region: "ZZ" }] })).toBe("invalid_data");
+    expect(bad({ savedArticles: [{ id: "x", title: 5, url: "u" }] })).toBe("invalid_data");
+    expect(bad({ savedArticles: "nope" })).toBe("invalid_data");
+    expect(bad({ readArticles: [5] })).toBe("invalid_data");
+    expect(bad({ readArticles: "x" })).toBe("invalid_data");
+    expect(bad({ articleSummaries: { a: 5 } })).toBe("invalid_data");
+    expect(bad({ articleSummaries: [] })).toBe("invalid_data");
+    expect(bad({ filters: { f: "bad" } })).toBe("invalid_data");
+    expect(bad({ settings: "bad" })).toBe("invalid_data");
+    expect(bad({ topicFeeds: Array.from({ length: 101 }, (_, i) => ({ ...validBundle.topicFeeds[0], id: `t${i}` })) })).toBe(
+      "invalid_data",
+    );
+  });
+
+  it("rejects oversized files", () => {
+    expect(parseExportFile("{" + " ".repeat(MAX_EXPORT_BYTES)).error).toBe("invalid_data");
+  });
+
+  it("sanitizes settings from untrusted input (unknown keys and bad values dropped)", () => {
+    const { bundle } = parseExportFile(
+      JSON.stringify({ ...validBundle, settings: { language: "xx", region: "ZZ", fontScale: "huge", extra: "x" } }),
+    );
+    expect(bundle!.settings.language).toBe("en");
+    expect(bundle!.settings.fontScale).toBe("medium");
+    expect(bundle!.settings).not.toHaveProperty("extra");
+  });
+});
+
+describe("applyImport", () => {
+  it("merges imported data with existing reader state", () => {
+    addTopic({ id: "existing", title: "Existing", query: "existing", language: "en", region: "US", createdAt: 1 });
+    saveArticle({ title: "Old", url: "https://example.com/old", source: "S", publishedAt: "" });
+    const { bundle } = parseExportFile(JSON.stringify(validBundle));
+    applyImport(bundle!);
+    const snap = getReaderSnapshot();
+    expect(snap.topicFeeds.map((f) => f.id).sort()).toEqual(["existing", "t1"]);
+    expect(snap.savedItems).toHaveLength(2);
+    expect(snap.readIds).toEqual(["https://example.com/a"]);
+    expect(snap.summaries["https://example.com/a"]).toBe("Short summary");
+    expect(snap.filters.t1.readFilter).toBe("unread");
+  });
+
+  it("does not import any API key fields", async () => {
+    await saveApiKey("gemini", "SECRET_KEY");
+    setSummary("x", "y");
+    const raw = JSON.stringify({ ...validBundle, settings: { ...validBundle.settings }, keys: { gemini: "EVIL" } });
+    const { bundle } = parseExportFile(raw);
+    applyImport(bundle!);
+    expect(exportData()).toBeDefined();
+    expect(JSON.stringify(exportData())).not.toContain("SECRET_KEY");
+    expect(JSON.stringify(exportData())).not.toContain("EVIL");
+    expect(await getApiKey("gemini")).toBe("SECRET_KEY");
+  });
+});
