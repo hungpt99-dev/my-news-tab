@@ -1,4 +1,4 @@
-import type { Language } from "../i18n";
+import type { ContentLanguage } from "../i18n";
 
 export interface Article {
   title: string;
@@ -22,7 +22,10 @@ export interface TopicFeed {
   title: string;
   /** Empty string = top stories for the region. */
   query: string;
-  language: Language;
+  language: ContentLanguage;
   region: string;
   createdAt: number;
+  /** Planned keyword phrases per content language (followed AI searches). */
+  keywords?: Partial<Record<ContentLanguage, string[]>>;
+  timeRange?: TimeRange;
 }

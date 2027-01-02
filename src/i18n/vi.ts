@@ -61,6 +61,7 @@ export const vi: Record<TranslationKey, string> = {
   "news.unreadOnly": "Chỉ chưa đọc",
   "news.sortLabel": "Sắp xếp bài báo",
   "news.sortNewest": "Mới nhất",
+  "news.sortRelevance": "Liên quan",
   "news.sortSource": "Nguồn",
   "news.sourceFilter": "Lọc theo nguồn",
   "news.markAllRead": "Đánh dấu tất cả đã đọc",
@@ -135,6 +136,8 @@ export const vi: Record<TranslationKey, string> = {
   "settings.languageDescription": "Dùng cho giao diện, câu trả lời AI và tìm kiếm tin mặc định. Mặc định theo ngôn ngữ trình duyệt.",
   "settings.regionTitle": "Khu vực",
   "settings.regionDescription": "Dùng cho ấn bản Google News và gói nguồn theo khu vực. Mặc định theo khu vực trình duyệt.",
+  "settings.newsLanguagesTitle": "Ngôn ngữ tin tức",
+  "settings.newsLanguagesDescription": "Ngôn ngữ dùng cho bản tin và tìm kiếm, tách biệt với ngôn ngữ giao diện. Chọn tối đa 3.",
   "settings.cacheTitle": "Bộ nhớ đệm",
   "settings.cacheDescription": "Bảng tin được lưu đệm trong {minutes} phút. Khi làm mới, bài hiện tại vẫn hiển thị cho đến khi có dữ liệu mới.",
   "settings.cacheStats": "{count} mục đã lưu · {size}",
@@ -212,4 +215,6 @@ export const vi: Record<TranslationKey, string> = {
   "time.justNow": "vừa xong",
   "time.minutesAgo": "{count} phút trước",
   "time.hoursAgo": "{count} giờ trước",
+  "action.retry": "Thử lại",
+  "action.openSettings": "Mở Cài đặt",
 };

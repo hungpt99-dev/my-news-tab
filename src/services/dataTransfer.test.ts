@@ -63,6 +63,45 @@ describe("parseExportFile", () => {
     );
   });
 
+  it("rejects saved articles with non-http(s) URLs", () => {
+    const badUrl = (url: string) =>
+      parseExportFile(
+        JSON.stringify({ ...validBundle, savedArticles: [{ id: "x", title: "X", url, source: "S", savedAt: 1 }] }),
+      ).error;
+    expect(badUrl("javascript:alert(1)")).toBe("invalid_data");
+    expect(badUrl("ftp://example.com/file")).toBe("invalid_data");
+    expect(badUrl("/relative")).toBe("invalid_data");
+    expect(badUrl("https://example.com/ok")).toBeUndefined();
+  });
+
+  it("round-trips followed topic plans and keeps legacy topics", () => {
+    const raw = {
+      ...validBundle,
+      topicFeeds: [
+        { id: "legacy", title: "Old topic", query: "công nghệ", language: "vi", region: "VN", createdAt: 1 },
+        {
+          id: "plan",
+          title: "Giá vàng hôm nay",
+          query: "giá vàng",
+          language: "vi",
+          region: "VN",
+          createdAt: 2,
+          keywords: { vi: ["giá vàng"], en: ["gold price"] },
+          timeRange: "day",
+        },
+      ],
+    };
+    const parsed = parseExportFile(JSON.stringify(raw));
+    expect(parsed.error).toBeUndefined();
+    expect(parsed.bundle!.topicFeeds[0]).not.toHaveProperty("keywords");
+    expect(parsed.bundle!.topicFeeds[1]).toMatchObject({
+      title: "Giá vàng hôm nay",
+      query: "giá vàng",
+      keywords: { vi: ["giá vàng"], en: ["gold price"] },
+      timeRange: "day",
+    });
+  });
+
   it("rejects oversized files", () => {
     expect(parseExportFile("{" + " ".repeat(MAX_EXPORT_BYTES)).error).toBe("invalid_data");
   });

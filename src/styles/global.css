@@ -1963,3 +1963,67 @@ button {
     transition: none;
   }
 }
+
+/* ---- Phase A additions: citation reveal, actions, news languages ---- */
+.cite-marker {
+  background: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.cite-group {
+  white-space: nowrap;
+}
+
+.citation-chip {
+  font: inherit;
+  cursor: pointer;
+}
+
+.error-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.article-card.is-highlighted {
+  border-color: var(--accent-green);
+  background: var(--bg-card-hover);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.news-language-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.news-language-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-body);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.news-language-option.checked {
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+}
+
+.news-language-option input:disabled + * {
+  opacity: 0.6;
+}
+
+.news-language-option:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

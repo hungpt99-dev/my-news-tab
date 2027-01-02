@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { AIContext } from "../ai/AIContext";
 import { DEFAULT_AI_SETTINGS } from "../ai/settings";
 import { I18nContext, createTranslator } from "../i18n";
-import { replaceReaderStores } from "../storage/readerStore";
+import { replaceReaderStores, setFilter } from "../storage/readerStore";
 import type { Article } from "../types/news";
 import { NewsWidget } from "./NewsWidget";
 
@@ -49,5 +49,33 @@ describe("NewsWidget sorting", () => {
     const { container } = render(wrap(<NewsWidget articles={articles} widgetId="w-numbered" numbered />));
     expect(titles(container)).toEqual(["Older B", "Undated", "Newest", "Middle A", "Older A"]);
     expect(container.querySelectorAll(".article-cite-number")[0].textContent).toBe("[1]");
+  });
+});
+
+describe("NewsWidget citation numbering and AI sorting", () => {
+  it("keeps fixed citation numbers when filtering a numbered list", () => {
+    replaceReaderStores({ readIds: [], savedItems: [], summaries: {}, topicFeeds: [], filters: {} });
+    setFilter("w-fixed", { sourceFilter: ["Alpha"] });
+    const { container } = render(wrap(<NewsWidget articles={articles} widgetId="w-fixed" numbered />));
+    const numbers = [...container.querySelectorAll(".article-cite-number")].map((el) => el.textContent);
+    expect(numbers).toEqual(["[2]", "[4]", "[5]"]);
+    expect(titles(container)).toEqual(["Undated", "Middle A", "Older A"]);
+  });
+
+  it("offers Relevance, Newest and Source for AI results and sorts by date on Newest", () => {
+    replaceReaderStores({ readIds: [], savedItems: [], summaries: {}, topicFeeds: [], filters: {} });
+    const { container } = render(wrap(<NewsWidget articles={articles} widgetId="w-ai" numbered />));
+    const sortSelect = screen.getAllByRole("combobox")[0] as HTMLSelectElement;
+    expect([...sortSelect.options].map((o) => o.value)).toEqual(["relevance", "newest", "source"]);
+    expect(sortSelect.value).toBe("relevance");
+    fireEvent.change(sortSelect, { target: { value: "newest" } });
+    expect(titles(container)).toEqual(["Newest", "Middle A", "Older B", "Older A", "Undated"]);
+    expect([...container.querySelectorAll(".article-cite-number")].map((el) => el.textContent)).toEqual([
+      "[3]",
+      "[4]",
+      "[1]",
+      "[5]",
+      "[2]",
+    ]);
   });
 });

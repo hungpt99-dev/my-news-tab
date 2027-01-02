@@ -61,6 +61,7 @@ export const es: Record<TranslationKey, string> = {
   "news.unreadOnly": "Solo no leídos",
   "news.sortLabel": "Ordenar artículos",
   "news.sortNewest": "Más recientes",
+  "news.sortRelevance": "Relevancia",
   "news.sortSource": "Fuente",
   "news.sourceFilter": "Filtrar por fuente",
   "news.markAllRead": "Marcar todo como leído",
@@ -135,6 +136,8 @@ export const es: Record<TranslationKey, string> = {
   "settings.languageDescription": "Se usa para la interfaz, las respuestas de IA y las búsquedas de noticias por defecto. Predeterminado: idioma del navegador.",
   "settings.regionTitle": "Región",
   "settings.regionDescription": "Se usa para las ediciones de Google News y los paquetes de fuentes regionales. Predeterminado: región del navegador.",
+  "settings.newsLanguagesTitle": "Idiomas de noticias",
+  "settings.newsLanguagesDescription": "Idiomas usados para las noticias y la búsqueda, separados del idioma de la interfaz. Elige hasta 3.",
   "settings.cacheTitle": "Caché",
   "settings.cacheDescription": "Las fuentes se guardan en caché durante {minutes} minutos. Al actualizar se mantienen los artículos actuales visibles hasta que llegan los nuevos.",
   "settings.cacheStats": "{count} entradas en caché · {size}",
@@ -212,4 +215,6 @@ export const es: Record<TranslationKey, string> = {
   "time.justNow": "ahora mismo",
   "time.minutesAgo": "hace {count} min",
   "time.hoursAgo": "hace {count} h",
+  "action.retry": "Reintentar",
+  "action.openSettings": "Abrir Ajustes",
 };

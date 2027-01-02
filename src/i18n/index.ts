@@ -15,29 +15,42 @@ export const LANGUAGE_LABELS: Record<Language, string> = {
   ja: "日本語",
 };
 
+/** Languages that news content may be fetched in (UI stays in the 4 UI languages). */
+export const CONTENT_LANGUAGES = ["en", "vi", "es", "ja", "de", "fr"] as const;
+export type ContentLanguage = (typeof CONTENT_LANGUAGES)[number];
+
+export const CONTENT_LANGUAGE_LABELS: Record<ContentLanguage, string> = {
+  en: "English",
+  vi: "Tiếng Việt",
+  es: "Español",
+  ja: "日本語",
+  de: "Deutsch",
+  fr: "Français",
+};
+
+export function isContentLanguage(value: unknown): value is ContentLanguage {
+  return typeof value === "string" && (CONTENT_LANGUAGES as readonly string[]).includes(value);
+}
+
 const DICTIONARIES: Record<Language, Record<TranslationKey, string>> = { en, vi, es, ja };
 
 export interface RegionOption {
   code: string;
   name: string;
-  /** Google News language edition, e.g. "en-US" */
-  hl: string;
-  /** Google News country code, e.g. "US" */
-  gl: string;
 }
 
 export const REGIONS: RegionOption[] = [
-  { code: "US", name: "United States", hl: "en-US", gl: "US" },
-  { code: "GB", name: "United Kingdom", hl: "en-GB", gl: "GB" },
-  { code: "AU", name: "Australia", hl: "en-AU", gl: "AU" },
-  { code: "CA", name: "Canada", hl: "en-CA", gl: "CA" },
-  { code: "IN", name: "India", hl: "en-IN", gl: "IN" },
-  { code: "VN", name: "Việt Nam", hl: "vi", gl: "VN" },
-  { code: "ES", name: "España", hl: "es", gl: "ES" },
-  { code: "MX", name: "México", hl: "es-419", gl: "MX" },
-  { code: "JP", name: "日本", hl: "ja", gl: "JP" },
-  { code: "DE", name: "Deutschland", hl: "de", gl: "DE" },
-  { code: "FR", name: "France", hl: "fr", gl: "FR" },
+  { code: "US", name: "United States" },
+  { code: "GB", name: "United Kingdom" },
+  { code: "AU", name: "Australia" },
+  { code: "CA", name: "Canada" },
+  { code: "IN", name: "India" },
+  { code: "VN", name: "Việt Nam" },
+  { code: "ES", name: "España" },
+  { code: "MX", name: "México" },
+  { code: "JP", name: "日本" },
+  { code: "DE", name: "Deutschland" },
+  { code: "FR", name: "France" },
 ];
 
 export function regionOption(code: string): RegionOption {
@@ -92,6 +105,8 @@ export function translate(language: Language, key: TranslationKey, vars?: Record
 export interface I18nValue {
   language: Language;
   region: string;
+  /** Content languages for news feeds/search; defaults to the UI language. */
+  newsLanguages?: ContentLanguage[];
   setLanguage?: (language: Language) => void;
   t: Translate;
 }
@@ -99,6 +114,7 @@ export interface I18nValue {
 export const I18nContext = createContext<I18nValue>({
   language: "en",
   region: "US",
+  newsLanguages: ["en"],
   t: (key, vars) => translate("en", key, vars),
 });
 

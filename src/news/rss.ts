@@ -1,5 +1,6 @@
 import type { Article } from "../types/news";
 import { stripHtml } from "../utils/html";
+import { isHttpUrl } from "../utils/url";
 
 /** Parse an RFC-822 / ISO date to ISO or empty string. */
 export function toIsoDate(raw: string | null | undefined): string {
@@ -45,7 +46,8 @@ export function parseFeedXml(xml: string, fallbackSource: string): Article[] {
     const rawTitle = textOf(item, ["title"]);
     const title = stripHtml(rawTitle);
     if (!title) continue;
-    const url = linkOf(item) || "#";
+    const url = linkOf(item).trim();
+    if (!isHttpUrl(url)) continue;
     const source = stripHtml(textOf(item, ["source"])) || fallbackSource;
     const publishedAt = toIsoDate(
       textOf(item, ["pubDate", "published", "updated", "dc\\:date"]),

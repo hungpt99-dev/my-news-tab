@@ -99,6 +99,12 @@ describe("validateAnswer", () => {
     expect(() => validateAnswer({ answer: "x".repeat(5000) }, 1)).toThrow(LLMValidationError);
   });
 
+  it("validates grouped citations like [1, 3] and strips only invalid numbers", () => {
+    const grouped = validateAnswer({ answer: "Fact [1, 3]. Bad [1, 9]. Gone [7, 8].", citations: [] }, 3);
+    expect(grouped.answer).toBe("Fact [1, 3]. Bad [1]. Gone.");
+    expect(grouped.citations).toEqual([1, 3]);
+  });
+
   it("never cites more articles than were fetched", () => {
     const only = validateAnswer({ answer: "Claim [1] [2] [3]", citations: [1, 2, 3] }, 1);
     expect(only.answer).toBe("Claim [1]");

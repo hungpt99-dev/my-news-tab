@@ -2,16 +2,23 @@ import {
   REGIONS,
   detectLanguage,
   detectRegion,
+  isContentLanguage,
   isLanguage,
+  type ContentLanguage,
   type Language,
 } from "../i18n";
+import { getPack } from "../sources/packs";
 
 export type FontScale = "small" | "medium" | "large";
+
+export const MAX_NEWS_LANGUAGES = 3;
 
 export interface Prefs {
   language: Language;
   /** Region code from REGIONS, e.g. "US", "VN". */
   region: string;
+  /** Content languages for news feeds/search, separate from the UI language. */
+  newsLanguages: ContentLanguage[];
   fontScale: FontScale;
   /** false = 24-hour */
   hour12: boolean;
@@ -21,11 +28,21 @@ export interface Prefs {
   onboarded: boolean;
 }
 
+/** Default content languages: [UI language, region pack language], deduped, capped at 3. */
+export function defaultNewsLanguages(language: Language, region: string): ContentLanguage[] {
+  const out: ContentLanguage[] = [language];
+  const packLanguage = getPack(region)?.language;
+  if (packLanguage && !out.includes(packLanguage)) out.push(packLanguage);
+  return out.slice(0, MAX_NEWS_LANGUAGES);
+}
+
 export function defaultPrefs(): Prefs {
   const language = detectLanguage();
+  const region = detectRegion(language);
   return {
     language,
-    region: detectRegion(language),
+    region,
+    newsLanguages: defaultNewsLanguages(language, region),
     fontScale: "medium",
     hour12: true,
     timeZone: "auto",
@@ -46,9 +63,20 @@ export function sanitizePrefs(raw: unknown): Prefs {
     typeof obj.region === "string" && REGIONS.some((r) => r.code === obj.region)
       ? obj.region
       : detectRegion(language);
+  const fallbackLanguages = defaultNewsLanguages(language, region);
+  let newsLanguages = fallbackLanguages;
+  if (Array.isArray(obj.newsLanguages)) {
+    const cleaned: ContentLanguage[] = [];
+    for (const value of obj.newsLanguages) {
+      if (isContentLanguage(value) && !cleaned.includes(value)) cleaned.push(value);
+      if (cleaned.length >= MAX_NEWS_LANGUAGES) break;
+    }
+    if (cleaned.length > 0) newsLanguages = cleaned;
+  }
   return {
     language,
     region,
+    newsLanguages,
     fontScale:
       obj.fontScale === "small" || obj.fontScale === "medium" || obj.fontScale === "large"
         ? obj.fontScale

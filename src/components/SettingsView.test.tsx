@@ -23,6 +23,41 @@ beforeEach(() => {
   current = DEFAULT_AI_SETTINGS;
 });
 
+describe("SettingsView news languages", () => {
+  it("shows editable news language checkboxes capped at 3", () => {
+    const update = vi.fn();
+    render(
+      <I18nContext.Provider value={{ language: "en", region: "VN", t: createTranslator("en") }}>
+        <AIContext.Provider value={{ settings: DEFAULT_AI_SETTINGS, ready: false, setSettings: () => undefined }}>
+          <SettingsView
+            prefs={{ ...defaultPrefs(), onboarded: true, language: "en", region: "VN", newsLanguages: ["en", "vi"] }}
+            onUpdatePrefs={update}
+          />
+        </AIContext.Provider>
+      </I18nContext.Provider>,
+    );
+    expect(screen.getByRole("group", { name: "News languages" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Deutsch" }));
+    expect(update).toHaveBeenCalledWith({ newsLanguages: ["en", "vi", "de"] });
+  });
+
+  it("disables additional languages once 3 are selected", () => {
+    render(
+      <I18nContext.Provider value={{ language: "en", region: "VN", t: createTranslator("en") }}>
+        <AIContext.Provider value={{ settings: DEFAULT_AI_SETTINGS, ready: false, setSettings: () => undefined }}>
+          <SettingsView
+            prefs={{ ...defaultPrefs(), onboarded: true, language: "en", region: "VN", newsLanguages: ["en", "vi", "es"] }}
+            onUpdatePrefs={() => undefined}
+          />
+        </AIContext.Provider>
+      </I18nContext.Provider>,
+    );
+    expect((screen.getByRole("checkbox", { name: "Deutsch" }) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole("checkbox", { name: "Français" }) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole("checkbox", { name: "English" }) as HTMLInputElement).disabled).toBe(false);
+  });
+});
+
 describe("SettingsView AI provider", () => {
   it("shows provider, model, masked key, Test key and step-by-step help", () => {
     render(<Wrapper />);

@@ -12,6 +12,7 @@ import {
 import { requestOriginPermission } from "../ai/http";
 import { packOriginsForRegion } from "../sources/packs";
 import { TOPICS, topicQuery } from "../sources/types";
+import { defaultNewsLanguages } from "../storage/prefsStorage";
 import { SkeletonCards } from "./SkeletonCards";
 
 export interface OnboardingChoice {
@@ -36,7 +37,12 @@ export function Onboarding({ initialLanguage, initialRegion, onComplete }: Props
   const [customInput, setCustomInput] = useState("");
   const [error, setError] = useState("");
 
-  const preview = useFeed({ query: "", language, region });
+  const preview = useFeed({
+    query: "",
+    language,
+    region,
+    newsLanguages: defaultNewsLanguages(language, region),
+  });
   const totalSelected = selected.length + customTopics.length;
 
   function toggle(id: string) {

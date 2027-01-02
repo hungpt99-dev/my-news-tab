@@ -2,11 +2,13 @@ import { useRef, useState, type FormEvent } from "react";
 import { useAIContext } from "../ai/AIContext";
 import { useI18n, type TranslationKey } from "../i18n";
 import { runSearch, type SearchOutcome, type SearchStage } from "../search/aiSearch";
-import { addTopic, useTopicFeeds } from "../storage/readerStore";
+import { topicFromSearch } from "../search/followTopic";
+import { addTopic, resetFilter, useTopicFeeds } from "../storage/readerStore";
 import { NewsWidget } from "./NewsWidget";
 
 interface Props {
   onViewFeed?: () => void;
+  onOpenSettings?: () => void;
 }
 
 const STAGE_KEYS: Record<SearchStage, TranslationKey> = {
@@ -17,29 +19,42 @@ const STAGE_KEYS: Record<SearchStage, TranslationKey> = {
   done: "search.stage.done",
 };
 
-/** Render validated answer text with [n] citation markers linked to the numbered article list. */
-function AnswerText({ text }: { text: string }) {
-  const parts = text.split(/(\[\d+\])/g);
+const CITATION_GROUP_RE = /(\[(?:\s*\d+\s*(?:,\s*\d+\s*)*)\])/g;
+
+/** Render validated answer text with single or grouped [n] / [1, 3] citation markers. */
+function AnswerText({ text, onCite }: { text: string; onCite: (n: number) => void }) {
+  const parts = text.split(CITATION_GROUP_RE);
   return (
     <p className="search-answer-text">
       {parts.map((part, i) => {
-        const match = /^\[(\d+)\]$/.exec(part);
-        if (match) {
-          const n = match[1];
-          return (
-            <a key={i} href={`#cite-${n}`} className="cite-marker">
-              [{n}]
-            </a>
-          );
-        }
-        return <span key={i}>{part}</span>;
+        const match = /^\[([^\]]+)\]$/.exec(part);
+        if (!match) return <span key={i}>{part}</span>;
+        const numbers = match[1]
+          .split(",")
+          .map((piece) => Number(piece.trim()))
+          .filter((n) => Number.isInteger(n) && n >= 1);
+        if (numbers.length === 0) return <span key={i}>{part}</span>;
+        return (
+          <span key={i} className="cite-group">
+            [
+            {numbers.map((n, idx) => (
+              <span key={`${n}-${idx}`}>
+                {idx > 0 && ", "}
+                <button type="button" className="cite-marker" onClick={() => onCite(n)}>
+                  {n}
+                </button>
+              </span>
+            ))}
+            ]
+          </span>
+        );
       })}
     </p>
   );
 }
 
-export function SearchPanel({ onViewFeed }: Props) {
-  const { t, language, region } = useI18n();
+export function SearchPanel({ onViewFeed, onOpenSettings }: Props) {
+  const { t, language, region, newsLanguages } = useI18n();
   const { settings, ready } = useAIContext();
   const feeds = useTopicFeeds();
   const [query, setQuery] = useState("");
@@ -48,27 +63,31 @@ export function SearchPanel({ onViewFeed }: Props) {
   const [outcome, setOutcome] = useState<SearchOutcome | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [following, setFollowing] = useState(false);
+  const [reveal, setReveal] = useState<{ n: number; nonce: number } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const revealNonce = useRef(0);
 
   const searching = stage !== null && stage !== "done";
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    const q = query.trim();
+  async function execute(q: string) {
     if (!q || searching) return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    // Every new search starts unfiltered, using the fixed "search" widget key.
+    resetFilter("search");
     setSubmitted(q);
     setOutcome(null);
     setError(null);
     setFollowing(false);
+    setReveal(null);
     setStage("planning");
     try {
       const result = await runSearch(q, {
         settings,
         language,
         region,
+        newsLanguages,
         signal: controller.signal,
         onStage: (next) => {
           if (!controller.signal.aborted) setStage(next);
@@ -77,8 +96,12 @@ export function SearchPanel({ onViewFeed }: Props) {
       if (controller.signal.aborted) return;
       setOutcome(result);
       setStage("done");
+      const candidate = topicFromSearch(q, result, language, region, "", 0);
       setFollowing(
-        feeds.some((f) => f.query.toLowerCase() === q.toLowerCase() && f.language === language && f.region === region),
+        feeds.some(
+          (feed) =>
+            feed.title.toLowerCase() === candidate.title.toLowerCase() && feed.region === candidate.region,
+        ),
       );
     } catch {
       if (controller.signal.aborted) return;
@@ -87,18 +110,20 @@ export function SearchPanel({ onViewFeed }: Props) {
     }
   }
 
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    void execute(query.trim());
+  }
+
+  function handleCite(n: number) {
+    if (!outcome || n < 1 || n > outcome.articles.length) return;
+    revealNonce.current += 1;
+    setReveal({ n, nonce: revealNonce.current });
+  }
+
   function followTopic() {
-    if (!submitted || following) return;
-    const targetRegion = outcome?.plan?.region || region;
-    const title = submitted.length > 80 ? `${submitted.slice(0, 77)}…` : submitted;
-    addTopic({
-      id: crypto.randomUUID(),
-      title,
-      query: submitted,
-      language,
-      region: targetRegion,
-      createdAt: Date.now(),
-    });
+    if (!submitted || following || !outcome) return;
+    addTopic(topicFromSearch(submitted, outcome, language, region, crypto.randomUUID(), Date.now()));
     setFollowing(true);
   }
 
@@ -110,7 +135,14 @@ export function SearchPanel({ onViewFeed }: Props) {
     setError(null);
     setStage(null);
     setFollowing(false);
+    setReveal(null);
   }
+
+  const aiFailureMessage = outcome?.aiErrorCode
+    ? t(`ai.error.${outcome.aiErrorCode}` as TranslationKey)
+    : outcome?.answerFailed
+      ? t("search.answerFailed")
+      : null;
 
   return (
     <section className="search-panel" aria-label={t("search.heading")}>
@@ -150,26 +182,43 @@ export function SearchPanel({ onViewFeed }: Props) {
       {error && (
         <div className="widget-error banner" role="alert">
           <p>{error}</p>
+          <div className="error-actions">
+            <button type="button" className="retry-btn" onClick={() => void execute(submitted)}>
+              {t("action.retry")}
+            </button>
+            <button type="button" className="btn-ghost" onClick={() => onOpenSettings?.()}>
+              {t("action.openSettings")}
+            </button>
+          </div>
         </div>
       )}
 
       {outcome && (
         <div className="search-results" aria-live="polite">
-          {outcome.aiErrorCode && (
+          {aiFailureMessage ? (
             <div className="widget-error banner" role="alert">
-              <p>{t(`ai.error.${outcome.aiErrorCode}` as TranslationKey)}</p>
+              <p>{aiFailureMessage}</p>
+              <div className="error-actions">
+                <button type="button" className="retry-btn" onClick={() => void execute(submitted)}>
+                  {t("action.retry")}
+                </button>
+                <button type="button" className="btn-ghost" onClick={() => onOpenSettings?.()}>
+                  {t("action.openSettings")}
+                </button>
+              </div>
             </div>
-          )}
-          {outcome.planFallback && !outcome.aiErrorCode && (
-            <div className="cache-note" role="status">
-              {t("search.planFallback")}
-            </div>
+          ) : (
+            outcome.planFallback && (
+              <div className="cache-note" role="status">
+                {t("search.planFallback")}
+              </div>
+            )
           )}
 
           {outcome.answer ? (
             <div className="search-answer card">
               <h2>{t("search.answerTitle")}</h2>
-              <AnswerText text={outcome.answer} />
+              <AnswerText text={outcome.answer} onCite={handleCite} />
               {outcome.citations.length > 0 && (
                 <div className="search-citations">
                   <span className="citations-label">{t("search.citationsLabel")}:</span>
@@ -177,28 +226,21 @@ export function SearchPanel({ onViewFeed }: Props) {
                     const article = outcome.articles[n - 1];
                     if (!article) return null;
                     return (
-                      <a
+                      <button
                         key={n}
-                        href={article.url}
-                        target="_blank"
-                        rel="noreferrer"
+                        type="button"
                         className="citation-chip"
                         title={article.title}
+                        onClick={() => handleCite(n)}
                       >
                         [{n}] {article.source}
-                      </a>
+                      </button>
                     );
                   })}
                 </div>
               )}
             </div>
-          ) : (
-            outcome.answerFailed && (
-              <div className="cache-note" role="status">
-                {t("search.answerFailed")}
-              </div>
-            )
-          )}
+          ) : null}
 
           {outcome.articles.length > 0 ? (
             <>
@@ -221,7 +263,12 @@ export function SearchPanel({ onViewFeed }: Props) {
                   )}
                 </div>
               </div>
-              <NewsWidget articles={outcome.articles} widgetId="search" numbered={outcome.mode === "ai"} />
+              <NewsWidget
+                articles={outcome.articles}
+                widgetId="search"
+                numbered={outcome.mode === "ai"}
+                reveal={reveal}
+              />
             </>
           ) : (
             <div className="empty-state card-empty">

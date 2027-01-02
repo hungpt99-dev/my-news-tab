@@ -12,10 +12,13 @@ import {
 } from "../ai/settings";
 import { AIError, type AIProviderId, type KeyedProviderId } from "../ai/types";
 import {
+  CONTENT_LANGUAGES,
+  CONTENT_LANGUAGE_LABELS,
   LANGUAGE_LABELS,
   REGIONS,
   SUPPORTED_LANGUAGES,
   useI18n,
+  type ContentLanguage,
   type Language,
   type Translate,
   type TranslationKey,
@@ -29,7 +32,7 @@ import {
   type ExportBundle,
   type ImportErrorCode,
 } from "../services/dataTransfer";
-import type { FontScale, Prefs } from "../storage/prefsStorage";
+import { MAX_NEWS_LANGUAGES, type FontScale, type Prefs } from "../storage/prefsStorage";
 import { packOriginsForRegion } from "../sources/packs";
 import { CACHE_TTL_MS, cacheStats, clearAllCaches } from "../storage/tabStorage";
 
@@ -262,6 +265,34 @@ export function SettingsView({ prefs, onUpdatePrefs }: Props) {
               </option>
             ))}
           </select>
+        </div>
+        <div className="settings-row settings-row-multiselect">
+          <div>
+            <span className="settings-row-label">{t("settings.newsLanguagesTitle")}</span>
+            <p className="widget-muted">{t("settings.newsLanguagesDescription")}</p>
+          </div>
+          <div className="news-language-options" role="group" aria-label={t("settings.newsLanguagesTitle")}>
+            {CONTENT_LANGUAGES.map((code) => {
+              const checked = prefs.newsLanguages.includes(code);
+              const atMax = prefs.newsLanguages.length >= MAX_NEWS_LANGUAGES;
+              return (
+                <label key={code} className={`news-language-option ${checked ? "checked" : ""}`}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={(!checked && atMax) || (checked && prefs.newsLanguages.length === 1)}
+                    onChange={() => {
+                      const next: ContentLanguage[] = checked
+                        ? prefs.newsLanguages.filter((l) => l !== code)
+                        : [...prefs.newsLanguages, code].slice(0, MAX_NEWS_LANGUAGES);
+                      onUpdatePrefs({ newsLanguages: next });
+                    }}
+                  />
+                  {CONTENT_LANGUAGE_LABELS[code]}
+                </label>
+              );
+            })}
+          </div>
         </div>
       </section>
 

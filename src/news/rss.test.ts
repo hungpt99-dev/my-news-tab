@@ -49,6 +49,17 @@ describe("parseFeedXml", () => {
     expect(article.description).toBe("Short summary");
   });
 
+  it("drops items whose link is not an http(s) URL", () => {
+    const xml = `<rss><channel>
+      <item><title>Script link</title><link>javascript:alert(1)</link></item>
+      <item><title>Relative link</title><link>/story</link></item>
+      <item><title>No link</title></item>
+      <item><title>Good link</title><link>https://example.com/good</link></item>
+    </channel></rss>`;
+    const articles = parseFeedXml(xml, "Direct");
+    expect(articles.map((a) => a.url)).toEqual(["https://example.com/good"]);
+  });
+
   it("returns [] for malformed XML and empty input", () => {
     expect(parseFeedXml("<rss><channel><item>", "X")).toEqual([]);
     expect(parseFeedXml("", "X")).toEqual([]);

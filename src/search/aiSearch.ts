@@ -2,10 +2,11 @@ import { completeWithSettings } from "../ai/complete";
 import type { AISettings } from "../ai/settings";
 import { getProvider } from "../ai/providers";
 import { AIError, type AIErrorCode } from "../ai/types";
-import { REGIONS, type Language } from "../i18n";
-import { fetchNewsForQueries, fetchRegionalNews } from "../news/fetchRegionalNews";
+import { REGIONS, type ContentLanguage, type Language } from "../i18n";
+import { fetchPlannedNews, fetchRegionalNews } from "../news/fetchRegionalNews";
 import type { Article } from "../types/news";
 import { answerMessages, planMessages, rankMessages } from "./prompts";
+import { selectPlanQueries } from "./planQueries";
 import {
   LLMValidationError,
   extractJsonValue,
@@ -39,6 +40,8 @@ export interface SearchOptions {
   settings: AISettings;
   language: Language;
   region: string;
+  /** Content languages selected for news (defaults to the UI language). */
+  newsLanguages?: ContentLanguage[];
   signal?: AbortSignal;
   onStage?: (stage: SearchStage) => void;
 }
@@ -55,7 +58,12 @@ export function fallbackPlan(query: string, language: Language): SearchPlan {
 export async function keywordSearch(query: string, opts: SearchOptions): Promise<SearchOutcome> {
   opts.onStage?.("fetching");
   const articles = await fetchRegionalNews(
-    { query, language: opts.language, region: opts.region },
+    {
+      query,
+      language: opts.language,
+      languages: opts.newsLanguages?.length ? opts.newsLanguages : [opts.language],
+      region: opts.region,
+    },
     opts.signal,
   );
   opts.onStage?.("done");
@@ -68,13 +76,6 @@ async function aiIsUsable(settings: AISettings, language: Language): Promise<boo
     return provider.isAvailable ? provider.isAvailable(language) : false;
   }
   return Boolean(settings.hasKey[provider.id as keyof typeof settings.hasKey]);
-}
-
-function pickKeywords(plan: SearchPlan, language: Language): string[] {
-  const own = plan.keywords[language];
-  if (own?.length) return own;
-  const fallbackLang = Object.keys(plan.keywords).find((k) => k === "en") ?? Object.keys(plan.keywords)[0];
-  return fallbackLang ? plan.keywords[fallbackLang] : [];
 }
 
 function allKeywords(plan: SearchPlan): string[] {
@@ -129,23 +130,43 @@ export async function runSearch(query: string, opts: SearchOptions): Promise<Sea
   opts.onStage?.("fetching");
   const targetRegion =
     plan.region && REGIONS.some((r) => r.code === plan.region) ? plan.region : opts.region;
-  const queries = pickKeywords(plan, opts.language).slice(0, 3);
+  const planned = selectPlanQueries(plan.keywords, opts.language);
   let fetched: Article[];
   try {
-    fetched = await fetchNewsForQueries(
-      queries,
+    if (planned.length === 0) {
+      planFallback = true;
+      fetched = await fetchRegionalNews(
+        {
+          query: trimmed,
+          language: opts.language,
+          languages: opts.newsLanguages?.length ? opts.newsLanguages : [opts.language],
+          region: targetRegion,
+          timeRange: plan.timeRange,
+        },
+        opts.signal,
+      );
+    } else {
+      fetched = await fetchPlannedNews(
+        planned,
+        {
+          region: targetRegion,
+          timeRange: plan.timeRange,
+          keywords: allKeywords(plan),
+          newsLanguages: opts.newsLanguages,
+        },
+        opts.signal,
+      );
+    }
+  } catch {
+    // Fetch failed: fall back to the user's raw query.
+    fetched = await fetchRegionalNews(
       {
+        query: trimmed,
         language: opts.language,
+        languages: opts.newsLanguages?.length ? opts.newsLanguages : [opts.language],
         region: targetRegion,
         timeRange: plan.timeRange,
-        keywords: allKeywords(plan),
       },
-      opts.signal,
-    );
-  } catch {
-    // Fetch failed for every planned query: fall back to the user's raw query.
-    fetched = await fetchRegionalNews(
-      { query: trimmed, language: opts.language, region: targetRegion },
       opts.signal,
     );
     planFallback = true;
