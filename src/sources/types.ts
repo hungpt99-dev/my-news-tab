@@ -1,4 +1,4 @@
-import type { Language } from "../i18n";
+import type { ContentLanguage, Language } from "../i18n";
 
 export interface NewsSource {
   id: string;
@@ -9,7 +9,7 @@ export interface NewsSource {
 export interface SourcePack {
   /** Region code matching REGIONS in i18n, e.g. "VN". */
   region: string;
-  language: Language;
+  language: ContentLanguage;
   /** Direct RSS feeds for this region and language. */
   sources: NewsSource[];
 }

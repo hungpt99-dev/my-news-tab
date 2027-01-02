@@ -45,6 +45,7 @@ describe("fetchRegionalNews pack keyword matching and time ranges", () => {
     const articles = await fetchRegionalNews({
       query: "人工知能規制",
       language: "ja",
+      languages: ["ja", "vi"],
       region: "VN",
     });
     expect(articles.map((a) => a.url)).toContain("https://vnexpress.net/jp-ai");

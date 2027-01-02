@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { isLanguage, regionOption } from "../i18n";
+import { isContentLanguage, regionOption, type ContentLanguage } from "../i18n";
 import type {
   ArticleSummariesStore,
   FilterState,
@@ -19,7 +19,31 @@ import { loadJSON, saveJSON } from "./tabStorage";
  * useSyncExternalStore so every feed, Saved view and search stays in sync.
  */
 
-export const DEFAULT_FILTER: FilterState = { readFilter: "all", sourceFilter: [], sortBy: "newest" };
+export const DEFAULT_FILTER: FilterState = { readFilter: "all", sourceFilter: [], sortBy: "relevance" };
+
+const VALID_SORT: FilterState["sortBy"][] = ["relevance", "newest", "source"];
+const VALID_RANGES = ["day", "week", "month", "any"] as const;
+
+function sanitizePlanKeywords(raw: unknown): Partial<Record<ContentLanguage, string[]>> | null | undefined {
+  if (raw === undefined) return undefined;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out: Partial<Record<ContentLanguage, string[]>> = {};
+  for (const [lang, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isContentLanguage(lang)) return null;
+    if (!Array.isArray(value) || value.length > 12) return null;
+    const cleaned: string[] = [];
+    for (const item of value) {
+      if (typeof item !== "string") return null;
+      const trimmed = item.replace(/\s+/g, " ").trim();
+      if (!trimmed) continue;
+      if (trimmed.length > 80) return null;
+      if (!cleaned.includes(trimmed)) cleaned.push(trimmed);
+      if (cleaned.length >= 6) break;
+    }
+    if (cleaned.length > 0) out[lang] = cleaned;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
@@ -82,7 +106,7 @@ export function sanitizeTopicFeed(raw: unknown): TopicFeed | null {
   if (!title && !query) return null;
   const legacyMode = obj.sourceMode;
   const inferredLanguage = legacyMode === "vietnamese" ? "vi" : undefined;
-  const language = isLanguage(obj.language) ? obj.language : (inferredLanguage ?? ("en" as const));
+  const language = isContentLanguage(obj.language) ? obj.language : (inferredLanguage ?? ("en" as const));
   const regionRaw =
     typeof obj.region === "string" && regionOption(obj.region).code === obj.region
       ? obj.region
@@ -90,7 +114,23 @@ export function sanitizeTopicFeed(raw: unknown): TopicFeed | null {
         ? "VN"
         : "US";
   const createdAt = typeof obj.createdAt === "number" && Number.isFinite(obj.createdAt) ? obj.createdAt : 0;
-  return { id: obj.id, title: title || query, query, language, region: regionRaw, createdAt };
+  const keywords = sanitizePlanKeywords(obj.keywords);
+  if (keywords === null) return null;
+  let timeRange: TopicFeed["timeRange"];
+  if (obj.timeRange !== undefined) {
+    if (typeof obj.timeRange !== "string" || !(VALID_RANGES as readonly string[]).includes(obj.timeRange)) return null;
+    timeRange = obj.timeRange as TopicFeed["timeRange"];
+  }
+  return {
+    id: obj.id,
+    title: title || query,
+    query,
+    language,
+    region: regionRaw,
+    createdAt,
+    ...(keywords ? { keywords } : {}),
+    ...(timeRange ? { timeRange } : {}),
+  };
 }
 
 function topicsStore(): TopicFeedsStore {
@@ -103,10 +143,23 @@ function topicsStore(): TopicFeedsStore {
 
 function filtersStore(): FiltersStore {
   const s = loadStore<FiltersStore>("filters", { v: 1, byWidget: {} });
-  return {
-    v: 1,
-    byWidget: s.byWidget && typeof s.byWidget === "object" ? (s.byWidget as Record<string, FilterState>) : {},
-  };
+  const byWidget: Record<string, FilterState> = {};
+  if (s.byWidget && typeof s.byWidget === "object") {
+    for (const [id, raw] of Object.entries(s.byWidget as Record<string, unknown>)) {
+      if (!raw || typeof raw !== "object") continue;
+      const val = raw as Partial<FilterState>;
+      byWidget[id] = {
+        readFilter: val.readFilter === "unread" ? "unread" : "all",
+        sourceFilter: Array.isArray(val.sourceFilter)
+          ? val.sourceFilter.filter((v): v is string => typeof v === "string")
+          : [],
+        sortBy: VALID_SORT.includes(val.sortBy as FilterState["sortBy"])
+          ? (val.sortBy as FilterState["sortBy"])
+          : "relevance",
+      };
+    }
+  }
+  return { v: 1, byWidget };
 }
 
 let readIds: string[] = readIdsStore().ids;
@@ -196,7 +249,13 @@ export function updateTopic(id: string, patch: Partial<Omit<TopicFeed, "id">>): 
   const idx = topicFeeds.findIndex((f) => f.id === id);
   if (idx < 0) return;
   const next = [...topicFeeds];
-  next[idx] = { ...next[idx], ...patch };
+  const merged: TopicFeed = { ...next[idx], ...patch };
+  // Editing the query invalidates a followed search plan.
+  if (patch.query !== undefined && patch.query !== next[idx].query) {
+    delete merged.keywords;
+    delete merged.timeRange;
+  }
+  next[idx] = merged;
   topicFeeds = next;
   saveJSON("topicFeeds", { v: 1, feeds: topicFeeds } satisfies TopicFeedsStore);
   emit();
@@ -213,6 +272,11 @@ export function setFilter(widgetId: string, patch: Partial<FilterState>): void {
   filters = { ...filters, [widgetId]: { ...current, ...patch } };
   saveJSON("filters", { v: 1, byWidget: filters } satisfies FiltersStore);
   emit();
+}
+
+/** Reset one widget's filters (clears read/source filters and sort) without creating new keys. */
+export function resetFilter(widgetId: string): void {
+  setFilter(widgetId, { readFilter: "all", sourceFilter: [], sortBy: "relevance" });
 }
 
 /** Replace all reader stores (used by import apply). */

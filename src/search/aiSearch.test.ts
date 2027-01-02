@@ -113,8 +113,8 @@ describe("runSearch with an AI key", () => {
 
     // RSS queries use planned English keywords and the planned time range
     expect(rssQueries.some((u) => u.includes(encodeURIComponent("ai regulation when:7d")))).toBe(true);
-    expect(rssQueries.some((u) => u.includes("hl=en"))).toBe(true);
-    expect(rssQueries.every((u) => !u.includes("en-US"))).toBe(true);
+    expect(rssQueries.some((u) => u.includes("hl=en-US") && u.includes("ceid=US%3Aen"))).toBe(true);
+    expect(rssQueries.some((u) => u.includes("hl=vi") && u.includes("ceid=VN%3Avi"))).toBe(true);
 
     // Prompt injection defence: article data is delimited and flagged untrusted
     const rankPrompt = aiPrompts.find((p) => p.includes("rank news articles"))!;
@@ -306,5 +306,90 @@ describe("runSearch without a key", () => {
     const outcome = await runSearch("   ", { settings: AI_SETTINGS, language: "en", region: "US" });
     expect(outcome).toEqual({ mode: "keyword", articles: [], citations: [] });
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("cross-language AI search", () => {
+  it("fetches up to 3 planned language editions, interleaves them, and answers in the UI language", async () => {
+    await saveApiKey("gemini", "test-key");
+    const makeRss = (lang: string, n: number) =>
+      rssXml(
+        Array.from({ length: n }, (_, i) => ({
+          title: `${lang} story ${i + 1} - ${lang}Source`,
+          link: `https://example.com/${lang}/${i + 1}`,
+          source: `${lang}Source`,
+          pubDate: new Date(Date.UTC(2027, 0, 3, 8, i)).toUTCString(),
+        })),
+      );
+    const rssByEdition: Record<string, string> = {
+      "VN:vi": makeRss("vi", 10),
+      "US:en": makeRss("en", 10),
+      "DE:de": makeRss("de", 10),
+      "JP:ja": makeRss("ja", 10),
+    };
+    const googleCalls: string[] = [];
+    const aiPurposes: { purpose: string; system: string }[] = [];
+    installFetchMock((url, init) => {
+      if (url.startsWith("https://news.google.com/rss")) {
+        googleCalls.push(url);
+        const ceid = new URL(url).searchParams.get("ceid") ?? "";
+        return textResponse(rssByEdition[ceid] ?? rssXml([]));
+      }
+      if (url.includes("generativelanguage.googleapis.com")) {
+        const body = JSON.parse(String(init?.body));
+        const system = String(body.systemInstruction?.parts?.[0]?.text ?? "");
+        if (system.includes("news search planner")) {
+          return geminiText(
+            JSON.stringify({
+              keywords: {
+                vi: ["giá vàng"],
+                en: ["gold price"],
+                de: ["goldpreis"],
+                ja: ["金価格"],
+              },
+              region: "VN",
+              timeRange: "week",
+            }),
+          );
+        }
+        if (system.includes("You rank news articles")) {
+          // Force identity order by returning invalid ranking JSON.
+          return geminiText("not json");
+        }
+        aiPurposes.push({ purpose: "answer", system });
+        return geminiText(JSON.stringify({ answer: "Giá vàng tăng [1].", citations: [1] }));
+      }
+      return textResponse(rssXml([]));
+    });
+
+    const outcome = await runSearch("giá vàng tuần này", {
+      settings: AI_SETTINGS,
+      language: "vi",
+      region: "VN",
+    });
+
+    // Three planned languages are fetched (UI language first), each with its own valid edition.
+    expect(googleCalls.some((u) => u.includes("ceid=VN%3Avi"))).toBe(true);
+    expect(googleCalls.some((u) => u.includes("ceid=US%3Aen"))).toBe(true);
+    expect(googleCalls.some((u) => u.includes("ceid=DE%3Ade"))).toBe(true);
+    expect(googleCalls.some((u) => u.includes("ceid=JP%3Aja"))).toBe(false);
+    expect(googleCalls.some((u) => u.includes(encodeURIComponent("gold price when:7d")))).toBe(true);
+
+    // Interleaved before ranking: the first articles alternate languages.
+    expect(outcome.articles.length).toBeGreaterThan(9);
+    expect(outcome.articles.slice(0, 3).map((a) => a.url)).toEqual([
+      "https://example.com/vi/10",
+      "https://example.com/en/10",
+      "https://example.com/de/10",
+    ]);
+    // No single language fills the 20-article context.
+    for (const lang of ["vi", "en", "de"]) {
+      const count = outcome.articles.slice(0, 20).filter((a) => a.url.includes(`/${lang}/`)).length;
+      expect(count).toBeGreaterThanOrEqual(6);
+      expect(count).toBeLessThanOrEqual(7);
+    }
+    expect(outcome.answer).toBe("Giá vàng tăng [1].");
+    expect(aiPurposes).toHaveLength(1);
+    expect(aiPurposes[0].system).toContain('language is "vi"');
   });
 });

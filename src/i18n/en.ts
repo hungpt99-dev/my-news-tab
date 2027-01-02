@@ -59,6 +59,7 @@ export const en = {
   "news.unreadOnly": "Unread only",
   "news.sortLabel": "Sort articles",
   "news.sortNewest": "Newest",
+  "news.sortRelevance": "Relevance",
   "news.sortSource": "Source",
   "news.sourceFilter": "Filter by source",
   "news.markAllRead": "Mark all as read",
@@ -133,6 +134,8 @@ export const en = {
   "settings.languageDescription": "Used for the interface, AI answers, and default news searches. Defaults to your browser language.",
   "settings.regionTitle": "Region",
   "settings.regionDescription": "Used for Google News editions and regional source packs. Defaults to your browser region.",
+  "settings.newsLanguagesTitle": "News languages",
+  "settings.newsLanguagesDescription": "Languages used for news feeds and search. Separate from the interface language. Choose up to 3.",
   "settings.cacheTitle": "Cache",
   "settings.cacheDescription": "Feeds are cached for {minutes} minutes. Refresh keeps the current articles visible until new ones arrive.",
   "settings.cacheStats": "{count} cached entries · {size}",
@@ -210,6 +213,8 @@ export const en = {
   "time.justNow": "just now",
   "time.minutesAgo": "{count}m ago",
   "time.hoursAgo": "{count}h ago",
+  "action.retry": "Retry",
+  "action.openSettings": "Open Settings",
 } as const;
 
 export type TranslationKey = keyof typeof en;

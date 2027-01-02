@@ -1,4 +1,4 @@
-import { isLanguage, regionOption, type Language } from "../i18n";
+import { isContentLanguage, regionOption, type ContentLanguage } from "../i18n";
 import {
   getReaderSnapshot,
   replaceReaderStores,
@@ -6,6 +6,7 @@ import {
 } from "../storage/readerStore";
 import { clearBackgroundImage, loadPrefs, sanitizePrefs, savePrefs, type Prefs } from "../storage/prefsStorage";
 import { clearAllApiKeys, saveAISettings } from "../ai/settings";
+import { isHttpUrl } from "../utils/url";
 import type { FilterState, SavedArticle, TopicFeed } from "../types/tab";
 
 export const EXPORT_APP_ID = "my-news-tab";
@@ -46,7 +47,10 @@ function sanitizeFilters(raw: unknown): Record<string, FilterState> | null {
   for (const [id, value] of entries) {
     if (!isPlainObject(value)) return null;
     const readFilter = value.readFilter === "unread" ? "unread" : "all";
-    const sortBy = value.sortBy === "source" ? "source" : "newest";
+    const sortBy =
+      value.sortBy === "source" || value.sortBy === "newest" || value.sortBy === "relevance"
+        ? value.sortBy
+        : "relevance";
     const sourceFilter = Array.isArray(value.sourceFilter)
       ? value.sourceFilter.filter((s): s is string => typeof s === "string")
       : [];
@@ -63,6 +67,7 @@ function sanitizeSavedArticles(raw: unknown): SavedArticle[] | null {
     if (!isPlainObject(item)) return null;
     if (typeof item.id !== "string" || !item.id) return null;
     if (typeof item.title !== "string" || typeof item.url !== "string") return null;
+    if (!isHttpUrl(item.url)) return null;
     out.push({
       id: item.id,
       title: item.title,
@@ -116,11 +121,11 @@ export function parseExportFile(text: string): { bundle?: ExportBundle; error?: 
       if (!isPlainObject(item) || typeof item.id !== "string" || typeof item.title !== "string") {
         return { error: "invalid_data" };
       }
-      if (item.language !== undefined && !isLanguage(item.language)) return { error: "invalid_data" };
+      if (item.language !== undefined && !isContentLanguage(item.language)) return { error: "invalid_data" };
       if (item.region !== undefined && (typeof item.region !== "string" || regionOption(item.region).code !== item.region)) {
         return { error: "invalid_data" };
       }
-      const feed = sanitizeTopicFeed({ ...item, language: item.language ?? ("en" as Language) });
+      const feed = sanitizeTopicFeed({ ...item, language: item.language ?? ("en" as ContentLanguage) });
       if (!feed) return { error: "invalid_data" };
       topicFeeds.push(feed);
     }

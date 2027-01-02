@@ -127,3 +127,41 @@ describe("useFeed", () => {
     expect(screen.queryByText("Cached story")).toBeNull();
   });
 });
+
+describe("useFeed followed topic plan", () => {
+  it("fetches planned keywords per language and honors region/time range", async () => {
+    const calls = installFetchMock((url) => {
+      if (url.startsWith("https://news.google.com/rss")) {
+        const ceid = new URL(url).searchParams.get("ceid");
+        return textResponse(
+          rssXml([
+            {
+              title: ceid === "VN:vi" ? "Giá vàng tăng - VnExpress" : "Gold rises - Example",
+              link: ceid === "VN:vi" ? "https://vnexpress.net/gold" : "https://example.com/gold",
+              source: ceid === "VN:vi" ? "VnExpress" : "Example",
+              pubDate: ceid === "VN:vi" ? "Sat, 02 Jan 2027 08:00:00 GMT" : "Fri, 01 Jan 2027 08:00:00 GMT",
+            },
+          ]),
+        );
+      }
+      return textResponse(rssXml([]));
+    });
+    render(
+      <Probe
+        params={{
+          query: "giá vàng",
+          language: "vi",
+          region: "VN",
+          newsLanguages: ["vi", "en"],
+          keywords: { vi: ["giá vàng"], en: ["gold price"] },
+          timeRange: "day",
+        }}
+      />,
+    );
+    await waitFor(() => expect(screen.getByText("Giá vàng tăng")).toBeTruthy());
+    const googleCalls = calls.filter((c) => c.url.startsWith("https://news.google.com/rss"));
+    expect(googleCalls.some((c) => c.url.includes("ceid=VN%3Avi") && c.url.includes(encodeURIComponent("giá vàng when:1d")))).toBe(true);
+    expect(googleCalls.some((c) => c.url.includes("ceid=US%3Aen") && c.url.includes(encodeURIComponent("gold price when:1d")))).toBe(true);
+    expect(screen.getByText("Gold rises")).toBeTruthy();
+  });
+});

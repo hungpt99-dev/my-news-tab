@@ -41,6 +41,59 @@ export function removeJSON(key: string): void {
 }
 
 export const CACHE_TTL_MS = 20 * 60 * 1000;
+/** Bounds for feed caches so localStorage cannot fill up silently. */
+export const MAX_CACHE_ENTRIES = 20;
+export const MAX_CACHE_BYTES = 512 * 1024;
+
+function cacheKeys(): string[] {
+  const keys: string[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(NS + "cache.")) keys.push(k);
+    }
+  } catch {
+    /* ignore */
+  }
+  return keys;
+}
+
+/** Evict least-recently-fetched cache entries beyond count/byte limits; keeps the newest entry. */
+export function evictOldCaches(
+  maxEntries = MAX_CACHE_ENTRIES,
+  maxBytes = MAX_CACHE_BYTES,
+): number {
+  const entries = cacheKeys().map((key) => {
+    const raw = localStorage.getItem(key) ?? "";
+    let fetchedAt = 0;
+    try {
+      const parsed = JSON.parse(raw) as { fetchedAt?: unknown };
+      if (typeof parsed.fetchedAt === "number" && Number.isFinite(parsed.fetchedAt)) fetchedAt = parsed.fetchedAt;
+    } catch {
+      /* treat unreadable entries as oldest */
+    }
+    return { key, fetchedAt, bytes: raw.length };
+  });
+  entries.sort((a, b) => b.fetchedAt - a.fetchedAt);
+  let kept = 0;
+  let bytes = 0;
+  let removed = 0;
+  for (const entry of entries) {
+    const fits = kept === 0 || (kept < maxEntries && bytes + entry.bytes <= maxBytes);
+    if (fits) {
+      kept++;
+      bytes += entry.bytes;
+    } else {
+      try {
+        localStorage.removeItem(entry.key);
+        removed++;
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+  return removed;
+}
 
 export function cacheKey(sourceKey: string): string {
   return NS + "cache." + sourceKey;
@@ -56,7 +109,21 @@ export function loadCache<T>(sourceKey: string): { data: T; fetchedAt: number } 
 }
 
 export function saveCache<T>(sourceKey: string, data: T): void {
-  saveJSON("cache." + sourceKey, { v: 1, data, fetchedAt: Date.now() });
+  const key = NS + "cache." + sourceKey;
+  const attempt = () => {
+    try {
+      localStorage.setItem(key, JSON.stringify({ v: 1, data, fetchedAt: Date.now() }));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (!attempt()) {
+    // Quota hit: drop older cache entries and retry before giving up silently.
+    evictOldCaches(1, 0);
+    attempt();
+  }
+  evictOldCaches();
 }
 
 export function isFresh(fetchedAt: number, ttl = CACHE_TTL_MS): boolean {
@@ -66,12 +133,7 @@ export function isFresh(fetchedAt: number, ttl = CACHE_TTL_MS): boolean {
 /** Remove every `mynews.cache.*` entry. */
 export function clearAllCaches(): void {
   try {
-    const keys: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith(NS + "cache.")) keys.push(k);
-    }
-    keys.forEach((k) => localStorage.removeItem(k));
+    cacheKeys().forEach((k) => localStorage.removeItem(k));
   } catch {
     /* ignore */
   }
@@ -80,15 +142,9 @@ export function clearAllCaches(): void {
 export function cacheStats(): { count: number; bytes: number } {
   let count = 0;
   let bytes = 0;
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (!k || !k.startsWith(NS + "cache.")) continue;
-      count++;
-      bytes += (localStorage.getItem(k) ?? "").length;
-    }
-  } catch {
-    /* ignore */
+  for (const k of cacheKeys()) {
+    count++;
+    bytes += (localStorage.getItem(k) ?? "").length;
   }
   return { count, bytes };
 }

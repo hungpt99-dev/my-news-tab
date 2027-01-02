@@ -138,6 +138,12 @@ export function SearchPanel({ onViewFeed, onOpenSettings }: Props) {
     setReveal(null);
   }
 
+  const aiFailureMessage = outcome?.aiErrorCode
+    ? t(`ai.error.${outcome.aiErrorCode}` as TranslationKey)
+    : outcome?.answerFailed
+      ? t("search.answerFailed")
+      : null;
+
   return (
     <section className="search-panel" aria-label={t("search.heading")}>
       <div className="search-hero">
@@ -189,9 +195,9 @@ export function SearchPanel({ onViewFeed, onOpenSettings }: Props) {
 
       {outcome && (
         <div className="search-results" aria-live="polite">
-          {outcome.aiErrorCode && (
+          {aiFailureMessage ? (
             <div className="widget-error banner" role="alert">
-              <p>{t(`ai.error.${outcome.aiErrorCode}` as TranslationKey)}</p>
+              <p>{aiFailureMessage}</p>
               <div className="error-actions">
                 <button type="button" className="retry-btn" onClick={() => void execute(submitted)}>
                   {t("action.retry")}
@@ -234,13 +240,7 @@ export function SearchPanel({ onViewFeed, onOpenSettings }: Props) {
                 </div>
               )}
             </div>
-          ) : (
-            outcome.answerFailed && (
-              <div className="cache-note" role="status">
-                {t("search.answerFailed")}
-              </div>
-            )
-          )}
+          ) : null}
 
           {outcome.articles.length > 0 ? (
             <>

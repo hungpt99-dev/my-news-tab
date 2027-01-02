@@ -49,16 +49,17 @@ describe("Google News locale parameters", () => {
     expect(vn).toContain("hl=vi");
     expect(vn).toContain("gl=VN");
     expect(vn).toContain("ceid=VN%3Avi");
-    expect(vn).not.toContain("en-US");
+    expect(vn).not.toContain("hl=en-US");
 
     const jp = buildGoogleNewsUrl({ query: "", language: "ja", region: "JP" });
     expect(jp).toContain("hl=ja");
     expect(jp).toContain("gl=JP");
 
     const de = buildGoogleNewsUrl({ query: "ai", language: "en", region: "DE" });
-    expect(de).toContain("gl=DE");
-    expect(de).toContain("hl=en");
-    expect(de).toContain("ceid=DE%3Aen");
+    // No English edition for Germany: falls back to the English home edition, language unchanged.
+    expect(de).toContain("gl=US");
+    expect(de).toContain("hl=en-US");
+    expect(de).toContain("ceid=US%3Aen");
   });
 
   it("maps time ranges to Google News when: operators", () => {
@@ -86,6 +87,11 @@ describe("source packs", () => {
     expect(names).toEqual(expect.arrayContaining(["VnExpress", "Tuổi Trẻ", "Dân Trí", "Thanh Niên", "Tiền Phong"]));
     const allUrls = PACKS.flatMap((p) => p.sources.map((s) => s.url));
     expect(new Set(allUrls).size).toBe(allUrls.length);
+  });
+
+  it("declares each pack with its real content language", () => {
+    expect(getPack("DE")?.language).toBe("de");
+    expect(getPack("FR")?.language).toBe("fr");
   });
 
   it("covers every region with exactly one pack and exposes https origins", () => {

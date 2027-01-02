@@ -12,16 +12,20 @@ interface Props {
   onNewTopic: () => void;
   onEditTopic: (feed: TopicFeed) => void;
   onDeleteTopic: (id: string) => void;
+  onOpenSettings: () => void;
 }
 
-export function FeedView({ prefs, refreshToken, onNewTopic, onEditTopic, onDeleteTopic }: Props) {
+export function FeedView({ prefs, refreshToken, onNewTopic, onEditTopic, onDeleteTopic, onOpenSettings }: Props) {
   const { t } = useI18n();
   const feeds = useTopicFeeds();
 
   return (
     <div className="feed-view">
       <Clock hour12={prefs.hour12} timeZone={prefs.timeZone} />
-      <SearchPanel onViewFeed={() => document.getElementById("feed-topics")?.scrollIntoView({ behavior: "smooth" })} />
+      <SearchPanel
+        onViewFeed={() => document.getElementById("feed-topics")?.scrollIntoView({ behavior: "smooth" })}
+        onOpenSettings={onOpenSettings}
+      />
       <section className="feed-topics" id="feed-topics" aria-label={t("feed.yourTopics")}>
         <div className="feed-topics-head">
           <h2 className="section-title">{t("feed.yourTopics")}</h2>

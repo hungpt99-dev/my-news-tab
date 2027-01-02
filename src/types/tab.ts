@@ -11,10 +11,12 @@ export interface SavedArticle {
   savedAt: number;
 }
 
+export type SortBy = "relevance" | "newest" | "source";
+
 export interface FilterState {
   readFilter: "all" | "unread";
   sourceFilter: string[];
-  sortBy: "newest" | "source";
+  sortBy: SortBy;
 }
 
 export interface CacheEntry<T> {

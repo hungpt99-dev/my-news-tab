@@ -13,11 +13,14 @@ interface Props {
 }
 
 export function NewsFeed({ feed, onEdit, onDelete, refreshToken = 0 }: Props) {
-  const { t, language, region } = useI18n();
+  const { t, language, region, newsLanguages } = useI18n();
   const state = useFeed({
     query: feed.query,
     language: feed.language,
     region: feed.region,
+    newsLanguages,
+    keywords: feed.keywords,
+    timeRange: feed.timeRange,
     refreshToken,
   });
   const locale = intlLocale(language, region);

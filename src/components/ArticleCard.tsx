@@ -18,9 +18,11 @@ interface Props {
   onUnsave: (id: string) => void;
   /** 1-based citation number shown in AI search results. */
   number?: number;
+  /** Highlight after a citation click revealed this article. */
+  highlighted?: boolean;
 }
 
-export function ArticleCard({ article, summary, read, saved, onRead, onSave, onUnsave, number }: Props) {
+export function ArticleCard({ article, summary, read, saved, onRead, onSave, onUnsave, number, highlighted = false }: Props) {
   const { language, region, t } = useI18n();
   const { settings, ready } = useAIContext();
   const [summarizing, setSummarizing] = useState(false);
@@ -46,7 +48,10 @@ export function ArticleCard({ article, summary, read, saved, onRead, onSave, onU
   }
 
   return (
-    <article className={`article-card ${read ? "is-read" : "is-unread"}`} id={number ? `cite-${number}` : undefined}>
+    <article
+      className={`article-card ${read ? "is-read" : "is-unread"}${highlighted ? " is-highlighted" : ""}`}
+      id={number ? `cite-${number}` : undefined}
+    >
       <div className="article-row1">
         <span className="article-source">
           {number !== undefined && <span className="article-cite-number">[{number}]</span>}

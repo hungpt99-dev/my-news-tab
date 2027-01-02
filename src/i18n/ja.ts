@@ -61,6 +61,7 @@ export const ja: Record<TranslationKey, string> = {
   "news.unreadOnly": "未読のみ",
   "news.sortLabel": "記事を並べ替え",
   "news.sortNewest": "新しい順",
+  "news.sortRelevance": "関連度",
   "news.sortSource": "配信元",
   "news.sourceFilter": "配信元で絞り込み",
   "news.markAllRead": "すべて既読にする",
@@ -135,6 +136,8 @@ export const ja: Record<TranslationKey, string> = {
   "settings.languageDescription": "インターフェース、AI回答、既定のニュース検索に使います。既定ではブラウザーの言語です。",
   "settings.regionTitle": "地域",
   "settings.regionDescription": "Google News のエディションと地域ソースパックに使います。既定ではブラウザーの地域です。",
+  "settings.newsLanguagesTitle": "ニュースの言語",
+  "settings.newsLanguagesDescription": "ニュースと検索に使う言語です。表示言語とは別に設定でき、最大3つまで選べます。",
   "settings.cacheTitle": "キャッシュ",
   "settings.cacheDescription": "フィードは{minutes}分間キャッシュされます。更新中も新しい記事が届くまで現在の記事を表示したままにします。",
   "settings.cacheStats": "キャッシュ {count} 件 · {size}",
@@ -212,4 +215,6 @@ export const ja: Record<TranslationKey, string> = {
   "time.justNow": "たった今",
   "time.minutesAgo": "{count}分前",
   "time.hoursAgo": "{count}時間前",
+  "action.retry": "再試行",
+  "action.openSettings": "設定を開く",
 };
