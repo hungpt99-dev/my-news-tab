@@ -37,7 +37,7 @@ export function SavedView({ onGoFeed }: Props) {
           )}
         </div>
       ) : (
-        <ul className="news-list saved-list">
+        <ul className="news-grid saved-list">
           {items.map((a) => {
             const article: Article = {
               title: a.title,

@@ -8,6 +8,8 @@ export interface Article {
   publishedAt: string;
   /** Plain-text RSS description/snippet, if any. */
   description?: string;
+  /** HTTPS lead image discovered from the feed or an article page. */
+  imageUrl?: string;
 }
 
 export interface NewsData {

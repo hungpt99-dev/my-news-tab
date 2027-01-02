@@ -29,6 +29,14 @@ interface Props {
   title?: string;
   updated?: ReactNode;
   actions?: ReactNode;
+  /** First visible story spans two columns (topic feeds). */
+  lead?: boolean;
+  /** Show this many stories, then a Show more button. Omit to show all. */
+  storyLimit?: number;
+  /** Per-topic image toggle. */
+  showImages?: boolean;
+  /** Global remote-image toggle. */
+  loadImages?: boolean;
 }
 
 const SORT_OPTIONS: Record<FilterState["sortBy"], "news.sortRelevance" | "news.sortNewest" | "news.sortSource"> = {
@@ -45,6 +53,10 @@ export function NewsWidget({
   title,
   updated,
   actions,
+  lead = false,
+  storyLimit,
+  showImages = true,
+  loadImages = true,
 }: Props) {
   const { t } = useI18n();
   const readIds = useReadIds();
@@ -52,6 +64,7 @@ export function NewsWidget({
   const summaries = useSummaries();
   const filter = useFilterState(widgetId);
   const [highlight, setHighlight] = useState<{ n: number; nonce: number } | null>(null);
+  const [extra, setExtra] = useState(0);
 
   const readSet = useMemo(() => new Set(readIds), [readIds]);
   const savedSet = useMemo(() => new Set(savedItems.map((s) => s.id)), [savedItems]);
@@ -80,6 +93,11 @@ export function NewsWidget({
     }
     return list;
   }, [articles, filter.readFilter, filter.sourceFilter, readSet, effectiveSort]);
+
+  const sourceFilterKey = filter.sourceFilter.join("|");
+  useEffect(() => {
+    setExtra(0);
+  }, [widgetId, storyLimit, filter.readFilter, filter.sortBy, sourceFilterKey]);
 
   useEffect(() => {
     if (!reveal || !numbered) return;
@@ -160,6 +178,10 @@ export function NewsWidget({
     </>
   );
 
+  const baseLimit = storyLimit ?? filtered.length;
+  const visible = filtered.slice(0, baseLimit + extra);
+  const hasMore = visible.length < filtered.length;
+
   return (
     <div className="news-widget">
       <TopicHeader title={title} updated={updated} controls={controls} actions={actions} />
@@ -170,27 +192,39 @@ export function NewsWidget({
           </p>
         </div>
       ) : (
-        <ul className="news-list">
-          {filtered.map((a) => {
-            const id = articleId(a);
-            const number = numbered ? numbers.get(id) : undefined;
-            return (
-              <li key={id}>
-                <ArticleCard
-                  article={a}
-                  summary={summaries[id]}
-                  read={readSet.has(id)}
-                  saved={savedSet.has(id)}
-                  highlighted={numbered && highlight?.n === number}
-                  onRead={markRead}
-                  onSave={(article) => saveArticle(article, summaries[articleId(article)])}
-                  onUnsave={unsaveArticle}
-                  number={number}
-                />
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <ul className="news-grid">
+            {visible.map((a, index) => {
+              const id = articleId(a);
+              const number = numbered ? numbers.get(id) : undefined;
+              return (
+                <li key={id} className={lead && index === 0 ? "is-lead" : undefined}>
+                  <ArticleCard
+                    article={a}
+                    summary={summaries[id]}
+                    read={readSet.has(id)}
+                    saved={savedSet.has(id)}
+                    highlighted={numbered && highlight?.n === number}
+                    onRead={markRead}
+                    onSave={(article) => saveArticle(article, summaries[articleId(article)])}
+                    onUnsave={unsaveArticle}
+                    number={number}
+                    lead={lead && index === 0}
+                    showImages={showImages}
+                    loadImages={loadImages}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+          {hasMore && storyLimit !== undefined && (
+            <div className="news-more">
+              <button type="button" className="btn-ghost" onClick={() => setExtra((n) => n + storyLimit)}>
+                {t("news.showMore")}
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

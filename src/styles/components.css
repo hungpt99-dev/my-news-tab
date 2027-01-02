@@ -558,25 +558,37 @@ input[type="checkbox"] {
   min-width: 0;
 }
 
-/* ---- Cards (list layout until grid is enabled) ---- */
-.news-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+/* ---- Cards ---- */
+.news-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: var(--space-4);
   list-style: none;
   margin: 0;
   padding: 0;
   min-width: 0;
+  align-items: stretch;
+}
+
+.news-grid > li {
+  min-width: 0;
+  display: flex;
+}
+
+.news-grid > li.is-lead {
+  grid-column: span 2;
 }
 
 .article-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--card-radius);
-  padding: var(--space-4);
+  padding: 0;
   min-width: 0;
   box-shadow: var(--shadow-card);
   transition: border-color var(--transition-fast), transform var(--transition-fast);
@@ -593,6 +605,71 @@ input[type="checkbox"] {
 .article-card.is-highlighted {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+.article-media {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--color-surface-2);
+}
+
+.article-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.article-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.25s ease;
+}
+
+.article-card:hover .article-image img {
+  transform: scale(1.03);
+}
+
+.article-image-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: #ffffff;
+  font-size: var(--text-28);
+  font-weight: 800;
+  line-height: 1;
+  user-select: none;
+}
+
+.cite-badge {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 2;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  font-size: var(--text-13);
+  font-weight: 800;
+  line-height: 1.4;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.article-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
 }
 
 .article-row1 {
@@ -673,14 +750,58 @@ input[type="checkbox"] {
   font-size: var(--text-13);
 }
 
-.article-row4 {
+.article-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: var(--space-2);
+  min-height: 38px;
+}
+
+.article-footer-left {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
-  margin-top: auto;
-  padding-top: var(--space-1);
-  min-height: 30px;
+  min-width: 0;
+}
+
+.article-save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--text-13);
+  font-weight: 500;
+}
+
+.article-save-btn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.article-save-btn.saved {
+  color: var(--color-accent);
+  border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
+  background: var(--color-accent-soft);
+}
+
+.news-more {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--space-2);
+}
+
+.article-card.is-lead .article-title {
+  font-size: var(--text-20);
 }
 
 .article-readtime {
@@ -709,33 +830,10 @@ input[type="checkbox"] {
   cursor: progress;
 }
 
-.save-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  color: var(--color-muted);
-}
-
-.save-btn:hover {
-  color: var(--color-text-strong);
-  background: var(--color-surface-2);
-}
-
-.save-btn.saved {
-  color: var(--color-accent);
-}
-
 .article-cite-number {
   display: inline-flex;
   align-items: center;
-  color: var(--color-accent);
-  font-weight: 700;
+  font-weight: 800;
   font-size: var(--text-13);
 }
 

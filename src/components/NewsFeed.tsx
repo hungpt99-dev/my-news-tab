@@ -110,6 +110,8 @@ export function NewsFeed({ feed, onEdit, onDelete, refreshToken = 0 }: Props) {
           title={feed.title}
           updated={updated}
           actions={actions}
+          lead
+          storyLimit={7}
         />
       </>
     );

@@ -46,6 +46,16 @@
   }
 }
 
+@media (max-width: 640px) {
+  .news-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .news-grid > li.is-lead {
+    grid-column: auto;
+  }
+}
+
 @media (max-width: 620px) {
   .onboarding-row {
     grid-template-columns: minmax(0, 1fr);
