@@ -37,6 +37,10 @@ interface Props {
   showImages?: boolean;
   /** Global remote-image toggle. */
   loadImages?: boolean;
+  /** Per-topic view override; omitted = global setting. */
+  view?: "grid" | "magazine" | "compact";
+  /** Per-topic column override; omitted = global setting. */
+  columns?: "auto" | 2 | 3 | 4;
 }
 
 const SORT_OPTIONS: Record<FilterState["sortBy"], "news.sortRelevance" | "news.sortNewest" | "news.sortSource"> = {
@@ -57,6 +61,8 @@ export function NewsWidget({
   storyLimit,
   showImages = true,
   loadImages = true,
+  view,
+  columns,
 }: Props) {
   const { t } = useI18n();
   const readIds = useReadIds();
@@ -183,7 +189,7 @@ export function NewsWidget({
   const hasMore = visible.length < filtered.length;
 
   return (
-    <div className="news-widget">
+    <div className="news-widget" data-view={view} data-columns={columns}>
       <TopicHeader title={title} updated={updated} controls={controls} actions={actions} />
       {filtered.length === 0 ? (
         <div className="empty-inline">

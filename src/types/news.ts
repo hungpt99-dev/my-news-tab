@@ -32,4 +32,14 @@ export interface TopicFeed {
   /** Planned keyword phrases per content language (followed AI searches). */
   keywords?: Partial<Record<ContentLanguage, string[]>>;
   timeRange?: TimeRange;
+  /** Per-topic grid view; omitted = global setting. */
+  view?: "grid" | "magazine" | "compact";
+  /** Per-topic column count; omitted = global setting. */
+  columns?: "auto" | 2 | 3 | 4;
+  /** Stories shown before "Show more" (default 7). */
+  storyCount?: number;
+  /** Optional per-topic accent color (#rrggbb). */
+  accentColor?: string;
+  /** Per-topic image toggle; false hides card media. */
+  showImages?: boolean;
 }

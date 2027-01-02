@@ -1,5 +1,8 @@
+import type { CSSProperties } from "react";
 import { useFeed } from "../hooks/useFeed";
+import { useOnline } from "../hooks/useOnline";
 import { intlLocale, useI18n } from "../i18n";
+import { contrastTextFor } from "../settings/themes";
 import type { TopicFeed } from "../types/news";
 import { formatUpdatedAgo } from "../utils/formatDate";
 import { Icon } from "./Icon";
@@ -16,6 +19,7 @@ interface Props {
 
 export function NewsFeed({ feed, onEdit, onDelete, refreshToken = 0 }: Props) {
   const { t, language, region, newsLanguages, loadImages = true, richPreviews = false } = useI18n();
+  const online = useOnline();
   const state = useFeed({
     query: feed.query,
     language: feed.language,
@@ -86,8 +90,8 @@ export function NewsFeed({ feed, onEdit, onDelete, refreshToken = 0 }: Props) {
     body = (
       <>
         <TopicHeader title={feed.title} actions={actions} />
-        <div className="widget-error banner" role="alert">
-          <p>{t("feed.loadError")}</p>
+        <div className={`widget-error banner ${online ? "" : "is-offline"}`} role="alert">
+          <p>{online ? t("feed.loadError") : t("feed.offline")}</p>
           <button className="retry-btn" onClick={state.refresh}>
             {t("feed.retry")}
           </button>
@@ -97,6 +101,11 @@ export function NewsFeed({ feed, onEdit, onDelete, refreshToken = 0 }: Props) {
   } else {
     body = (
       <>
+        {!online && (
+          <div className="cache-note is-offline" role="status">
+            {t("feed.offlineCached")}
+          </div>
+        )}
         {state.stale && (
           <div className="cache-note" role="status">
             {t("feed.cachedNote", { time: formatUpdatedAgo(state.fetchedAt, t, locale) })}
@@ -114,15 +123,26 @@ export function NewsFeed({ feed, onEdit, onDelete, refreshToken = 0 }: Props) {
           updated={updated}
           actions={actions}
           lead
-          storyLimit={7}
+          storyLimit={feed.storyCount ?? 7}
           loadImages={loadImages}
+          showImages={feed.showImages !== false}
+          view={feed.view}
+          columns={feed.columns}
         />
       </>
     );
   }
 
+  const topicStyle = feed.accentColor
+    ? ({
+        "--color-accent": feed.accentColor,
+        "--color-accent-contrast": contrastTextFor(feed.accentColor),
+        "--color-accent-soft": `${feed.accentColor}26`,
+      } as CSSProperties)
+    : undefined;
+
   return (
-    <section className="topic-feed" aria-label={feed.title}>
+    <section className="topic-feed" style={topicStyle} aria-label={feed.title}>
       {body}
     </section>
   );

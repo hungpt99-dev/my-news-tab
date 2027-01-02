@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { addTopic, getReaderSnapshot, replaceReaderStores, sanitizeTopicFeed, updateTopic } from "./readerStore";
+import { addTopic, getReaderSnapshot, replaceReaderStores, reorderTopics, sanitizeTopicFeed, updateTopic } from "./readerStore";
 
 beforeEach(() => {
   replaceReaderStores({ readIds: [], savedItems: [], summaries: {}, topicFeeds: [], filters: {} });
@@ -35,5 +35,46 @@ describe("topic feeds", () => {
     expect(getReaderSnapshot().topicFeeds[0].keywords).toBeUndefined();
     expect(getReaderSnapshot().topicFeeds[0].timeRange).toBeUndefined();
     expect(getReaderSnapshot().topicFeeds[0].query).toBe("bạc");
+  });
+
+  it("reorders topics and sanitizes per-topic appearance fields", () => {
+    addTopic({ id: "a", title: "A", query: "a", language: "en", region: "US", createdAt: 1 });
+    addTopic({ id: "b", title: "B", query: "b", language: "en", region: "US", createdAt: 2 });
+    addTopic({ id: "c", title: "C", query: "c", language: "en", region: "US", createdAt: 3 });
+    reorderTopics(["c", "a"]);
+    expect(getReaderSnapshot().topicFeeds.map((f) => f.id)).toEqual(["c", "a", "b"]);
+
+    const feed = sanitizeTopicFeed({
+      id: "styled",
+      title: "Styled",
+      query: "styled",
+      language: "en",
+      region: "US",
+      view: "magazine",
+      columns: 3,
+      storyCount: 99,
+      accentColor: "#ff8800",
+      showImages: false,
+    });
+    expect(feed).toMatchObject({
+      view: "magazine",
+      columns: 3,
+      storyCount: 30,
+      accentColor: "#ff8800",
+      showImages: false,
+    });
+    const invalid = sanitizeTopicFeed({
+      id: "bad",
+      title: "Bad",
+      query: "bad",
+      language: "en",
+      region: "US",
+      view: "nope",
+      columns: 8,
+      accentColor: "red",
+    });
+    expect(invalid).not.toHaveProperty("view");
+    expect(invalid).not.toHaveProperty("columns");
+    expect(invalid).not.toHaveProperty("accentColor");
   });
 });

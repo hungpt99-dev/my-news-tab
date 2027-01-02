@@ -138,6 +138,21 @@ export function sanitizeTopicFeed(raw: unknown): TopicFeed | null {
   }
   const topicId =
     typeof obj.topicId === "string" && findTopic(obj.topicId) ? obj.topicId : undefined;
+  const view =
+    obj.view === "grid" || obj.view === "magazine" || obj.view === "compact" ? obj.view : undefined;
+  const columns =
+    obj.columns === "auto" || obj.columns === 2 || obj.columns === 3 || obj.columns === 4
+      ? obj.columns
+      : undefined;
+  const storyCount =
+    typeof obj.storyCount === "number" && Number.isFinite(obj.storyCount)
+      ? Math.min(30, Math.max(1, Math.round(obj.storyCount)))
+      : undefined;
+  const accentColor =
+    typeof obj.accentColor === "string" && /^#[0-9a-fA-F]{6}$/.test(obj.accentColor)
+      ? obj.accentColor
+      : undefined;
+  const showImages = typeof obj.showImages === "boolean" ? obj.showImages : undefined;
   return {
     id: obj.id,
     title: title || query,
@@ -148,6 +163,11 @@ export function sanitizeTopicFeed(raw: unknown): TopicFeed | null {
     ...(topicId ? { topicId } : {}),
     ...(keywords ? { keywords } : {}),
     ...(timeRange ? { timeRange } : {}),
+    ...(view ? { view } : {}),
+    ...(columns ? { columns } : {}),
+    ...(storyCount ? { storyCount } : {}),
+    ...(accentColor ? { accentColor } : {}),
+    ...(showImages !== undefined ? { showImages } : {}),
   };
 }
 
@@ -283,6 +303,26 @@ export function updateTopic(id: string, patch: Partial<Omit<TopicFeed, "id">>): 
 
 export function deleteTopic(id: string): void {
   topicFeeds = topicFeeds.filter((f) => f.id !== id);
+  saveJSON("topicFeeds", { v: 1, feeds: topicFeeds } satisfies TopicFeedsStore);
+  emit();
+}
+
+/** Persist a new topic order (ids not present are kept at the end). */
+export function reorderTopics(ids: string[]): void {
+  const byId = new Map(topicFeeds.map((f) => [f.id, f]));
+  const next: TopicFeed[] = [];
+  for (const id of ids) {
+    const feed = byId.get(id);
+    if (feed) {
+      next.push(feed);
+      byId.delete(id);
+    }
+  }
+  for (const feed of topicFeeds) {
+    if (byId.has(feed.id)) next.push(feed);
+  }
+  if (next.length === topicFeeds.length && next.every((f, i) => f.id === topicFeeds[i].id)) return;
+  topicFeeds = next;
   saveJSON("topicFeeds", { v: 1, feeds: topicFeeds } satisfies TopicFeedsStore);
   emit();
 }

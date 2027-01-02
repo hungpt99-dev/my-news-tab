@@ -130,6 +130,46 @@ describe("parseExportFile", () => {
     expect(parsed.bundle!.savedArticles[1].imageUrl).toBeUndefined();
   });
 
+  it("round-trips theme and appearance settings and sanitizes imported custom CSS", () => {
+    const raw = {
+      ...validBundle,
+      settings: {
+        ...validBundle.settings,
+        theme: "ocean",
+        fontFamily: "serif",
+        density: "compact",
+        radius: 8,
+        contentWidth: 1300,
+        gridColumns: 3,
+        view: "magazine",
+        background: { type: "color", value: "#101820", dim: 50, blur: 0 },
+        customColors: { background: "", surface: "#112233", text: "", accent: "#5eead4" },
+        shortcuts: { commandPalette: "mod+p" },
+        customCss: '@import "https://evil.example/x.css"; .card { color: red; background: url("https://evil.example/x.png"); }',
+        showHeader: false,
+      },
+    };
+    const parsed = parseExportFile(JSON.stringify(raw));
+    expect(parsed.error).toBeUndefined();
+    const settings = parsed.bundle!.settings;
+    expect(settings).toMatchObject({
+      theme: "ocean",
+      fontFamily: "serif",
+      density: "compact",
+      radius: 8,
+      contentWidth: 1300,
+      gridColumns: 3,
+      view: "magazine",
+      background: { type: "color", value: "#101820", dim: 50, blur: 0 },
+      customColors: { background: "", surface: "#112233", text: "", accent: "#5eead4" },
+      showHeader: false,
+    });
+    expect(settings.shortcuts.commandPalette).toBe("mod+p");
+    expect(settings.customCss).not.toContain("@import");
+    expect(settings.customCss).not.toContain("evil.example");
+    expect(settings.customCss).toContain("color: red");
+  });
+
   it("rejects oversized files", () => {
     expect(parseExportFile("{" + " ".repeat(MAX_EXPORT_BYTES)).error).toBe("invalid_data");
   });

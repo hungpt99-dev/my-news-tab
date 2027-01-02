@@ -6,21 +6,30 @@ import { SearchPanel } from "./SearchPanel";
 
 interface Props {
   refreshToken: number;
+  showSearch?: boolean;
   onEditTopic: (feed: TopicFeed) => void;
   onDeleteTopic: (id: string) => void;
   onOpenSettings: () => void;
 }
 
-export function FeedView({ refreshToken, onEditTopic, onDeleteTopic, onOpenSettings }: Props) {
+export function FeedView({
+  refreshToken,
+  showSearch = true,
+  onEditTopic,
+  onDeleteTopic,
+  onOpenSettings,
+}: Props) {
   const { t } = useI18n();
   const feeds = useTopicFeeds();
 
   return (
     <div className="feed-view">
-      <SearchPanel
-        onViewFeed={() => document.getElementById("feed-topics")?.scrollIntoView({ behavior: "smooth" })}
-        onOpenSettings={onOpenSettings}
-      />
+      {showSearch && (
+        <SearchPanel
+          onViewFeed={() => document.getElementById("feed-topics")?.scrollIntoView({ behavior: "smooth" })}
+          onOpenSettings={onOpenSettings}
+        />
+      )}
       <section className="feed-topics" id="feed-topics" aria-label={t("feed.yourTopics")}>
         <h2 className="sr-only">{t("feed.yourTopics")}</h2>
         {feeds.length === 0 ? (
