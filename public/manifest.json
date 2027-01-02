@@ -1,27 +1,41 @@
 {
   "manifest_version": 3,
-  "name": "My News Tab",
-  "version": "1.0.1",
-  "description": "AI-powered news reader that replaces your Chrome new tab",
+  "name": "__MSG_appName__",
+  "version": "2.0.0",
+  "description": "__MSG_appDescription__",
+  "default_locale": "en",
   "chrome_url_overrides": {
     "newtab": "index.html"
   },
+  "permissions": [
+    "storage"
+  ],
   "host_permissions": [
-    "https://api.open-meteo.com/*",
-    "https://dantri.com.vn/*",
-    "https://geocoding-api.open-meteo.com/*",
-    "https://news.google.com/*",
-    "https://query1.finance.yahoo.com/*",
-    "https://site.api.espn.com/*",
-    "https://smart-homepage-api.tailortab.workers.dev/*",
-    "https://thanhnien.vn/*",
-    "https://tienphong.vn/*",
-    "https://tuoitre.vn/*",
-    "https://vietnamnet.vn/*",
-    "https://vnexpress.net/*"
+    "https://news.google.com/*"
   ],
   "optional_host_permissions": [
-    "https://*/*"
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.openai.com/*",
+    "https://openrouter.ai/*",
+    "https://vnexpress.net/*",
+    "https://tuoitre.vn/*",
+    "https://dantri.com.vn/*",
+    "https://thanhnien.vn/*",
+    "https://tienphong.vn/*",
+    "https://vietnamnet.vn/*",
+    "https://feeds.npr.org/*",
+    "https://feeds.bbci.co.uk/*",
+    "https://www.abc.net.au/*",
+    "https://www.smh.com.au/*",
+    "https://rss.cbc.ca/*",
+    "https://indianexpress.com/*",
+    "https://feeds.feedburner.com/*",
+    "https://timesofindia.indiatimes.com/*",
+    "https://www3.nhk.or.jp/*",
+    "https://feeds.elpais.com/*",
+    "https://www.tagesschau.de/*",
+    "https://www.lemonde.fr/*",
+    "https://www.france24.com/*"
   ],
   "icons": {
     "16": "icons/icon16.png",
