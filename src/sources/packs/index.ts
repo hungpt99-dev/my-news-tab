@@ -1,4 +1,5 @@
 import type { SourcePack } from "../types";
+import { allTopicFeedOrigins, topicFeedOriginsForRegion } from "../topicFeeds";
 import { vnPack } from "./vn";
 import { usPack } from "./us";
 import { gbPack } from "./gb";
@@ -44,8 +45,17 @@ export function packOrigins(packs: SourcePack[] = PACKS): string[] {
   return [...origins];
 }
 
-/** Optional host-permission origins for the direct feeds of one region's pack. */
+/** Optional host-permission origins for the direct feeds (pack + topic feeds) of one region. */
 export function packOriginsForRegion(region: string): string[] {
   const pack = getPack(region);
-  return pack ? packOrigins([pack]) : [];
+  const origins = new Set<string>([
+    ...(pack ? packOrigins([pack]) : []),
+    ...topicFeedOriginsForRegion(region),
+  ]);
+  return [...origins];
+}
+
+/** Every pack and topic publisher origin declared as an optional host permission. */
+export function allFeedOrigins(): string[] {
+  return [...new Set([...packOrigins(), ...allTopicFeedOrigins()])];
 }

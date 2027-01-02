@@ -107,6 +107,10 @@ export interface I18nValue {
   region: string;
   /** Content languages for news feeds/search; defaults to the UI language. */
   newsLanguages?: ContentLanguage[];
+  /** Global remote image toggle. */
+  loadImages?: boolean;
+  /** Opt-in og:image page previews. */
+  richPreviews?: boolean;
   setLanguage?: (language: Language) => void;
   t: Translate;
 }
@@ -115,6 +119,8 @@ export const I18nContext = createContext<I18nValue>({
   language: "en",
   region: "US",
   newsLanguages: ["en"],
+  loadImages: true,
+  richPreviews: false,
   t: (key, vars) => translate("en", key, vars),
 });
 

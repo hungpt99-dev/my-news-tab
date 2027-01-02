@@ -74,6 +74,57 @@ describe("fetchRegionalNews pack keyword matching and time ranges", () => {
   });
 });
 
+describe("preset topic publisher feeds", () => {
+  it("uses the topic category feed with images without calling Google News when it has enough stories", async () => {
+    installChromeStorageMock();
+    const items = Array.from({ length: 7 }, (_, i) => ({
+      title: `Tech ${i}`,
+      link: `https://example.com/tech-${i}`,
+      pubDate: new Date(Date.UTC(2027, 0, 2, i)).toUTCString(),
+      image: `https://cdn.example.com/tech-${i}.jpg`,
+    }));
+    const calls = installFetchMock((url) => {
+      if (url === "https://feeds.npr.org/1019/rss.xml") return textResponse(rssXml(items));
+      if (url.startsWith("https://news.google.com/rss")) return textResponse(rssXml([]));
+      return textResponse(rssXml([]));
+    });
+    const articles = await fetchRegionalNews({
+      query: "technology",
+      language: "en",
+      region: "US",
+      topicId: "technology",
+    });
+    expect(articles).toHaveLength(7);
+    expect(articles[0].imageUrl).toMatch(/^https:\/\/cdn\.example\.com\//);
+    expect(calls.map((c) => c.url)).toContain("https://feeds.npr.org/1019/rss.xml");
+    expect(calls.some((c) => c.url.startsWith("https://news.google.com/rss"))).toBe(false);
+  });
+
+  it("falls back to Google News when the topic publisher feeds are unavailable", async () => {
+    installChromeStorageMock();
+    const googleItems = [
+      {
+        title: "Fallback story - Example",
+        link: "https://news.google.com/rss/articles/1",
+        source: "Example",
+        pubDate: new Date(Date.UTC(2027, 0, 2)).toUTCString(),
+      },
+    ];
+    const calls = installFetchMock((url) => {
+      if (url.startsWith("https://news.google.com/rss")) return textResponse(rssXml(googleItems));
+      return textResponse(rssXml([]));
+    });
+    const articles = await fetchRegionalNews({
+      query: "technology",
+      language: "en",
+      region: "US",
+      topicId: "technology",
+    });
+    expect(articles.map((a) => a.url)).toContain("https://news.google.com/rss/articles/1");
+    expect(calls.some((c) => c.url.startsWith("https://news.google.com/rss"))).toBe(true);
+  });
+});
+
 describe("fetchRegionalNews news languages", () => {
   it("includes the Vietnamese pack when VN is selected with an English UI language and vi news language", async () => {
     installFeeds([

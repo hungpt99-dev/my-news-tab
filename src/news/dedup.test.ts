@@ -60,6 +60,15 @@ describe("dedupeArticles", () => {
     expect(result[0].source).toBe("A");
   });
 
+  it("keeps the duplicate copy that carries an image", () => {
+    const withImage = article({ title: "Photo story", url: "https://example.com/photo", imageUrl: "https://cdn.example.com/p.jpg" });
+    const withoutImage = article({ title: "Photo story", url: "https://example.com/photo?utm_source=x" });
+    const [merged] = dedupeArticles([withoutImage, withImage]);
+    expect(merged.imageUrl).toBe("https://cdn.example.com/p.jpg");
+    const [mergedReverse] = dedupeArticles([withImage, withoutImage]);
+    expect(mergedReverse.imageUrl).toBe("https://cdn.example.com/p.jpg");
+  });
+
   it("drops empty titles and handles placeholder URLs", () => {
     const result = dedupeArticles([
       article({ title: "   " }),

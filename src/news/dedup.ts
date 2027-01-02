@@ -96,6 +96,8 @@ export function dedupeArticles(articles: Article[]): Article[] {
       existing.publishedAt = latest.publishedAt || existing.publishedAt || article.publishedAt;
       if (description) existing.description = description;
       else delete existing.description;
+      // Keep the duplicate that carries a real image.
+      if (!existing.imageUrl && article.imageUrl) existing.imageUrl = article.imageUrl;
       continue;
     }
 

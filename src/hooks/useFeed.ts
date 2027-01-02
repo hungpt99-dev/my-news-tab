@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { isContentLanguage, type ContentLanguage } from "../i18n";
 import { fetchPlannedNews, fetchRegionalNews } from "../news/fetchRegionalNews";
+import { enrichArticleImages } from "../news/ogImage";
 import { CACHE_TTL_MS, loadCache, saveCache } from "../storage/tabStorage";
 import type { Article, TimeRange } from "../types/news";
 
@@ -24,12 +25,17 @@ export interface FeedParams {
   /** Followed AI search plan keywords per content language. */
   keywords?: Partial<Record<ContentLanguage, string[]>>;
   timeRange?: TimeRange;
+  /** Preset topic id, which uses its publisher category feeds. */
+  topicId?: string;
+  /** Opt-in: read og:image from article pages when images are enabled. */
+  richPreviews?: boolean;
+  loadImages?: boolean;
   /** Bump to force a refresh that bypasses the TTL (keeps current data visible). */
   refreshToken?: number;
 }
 
 function cacheSourceKey(params: FeedParams): string {
-  const base = `feed:${params.language}:${params.region}:${params.query.trim().toLowerCase()}`;
+  const base = `feed:${params.language}:${params.region}:${params.query.trim().toLowerCase()}${params.topicId ? `:topic=${params.topicId}` : ""}`;
   const languages = params.newsLanguages?.length ? params.newsLanguages : [params.language];
   const planEntries = Object.entries(params.keywords ?? {}).filter(
     (entry): entry is [ContentLanguage, string[]] =>
@@ -61,7 +67,18 @@ function plannedGroups(
  * keeps the cached articles and surfaces a non-destructive error.
  */
 export function useFeed(params: FeedParams): FeedState & { refresh: () => void } {
-  const { query, language, region, newsLanguages, keywords, timeRange, refreshToken = 0 } = params;
+  const {
+    query,
+    language,
+    region,
+    newsLanguages,
+    keywords,
+    timeRange,
+    topicId,
+    richPreviews = false,
+    loadImages = true,
+    refreshToken = 0,
+  } = params;
   const key = cacheSourceKey(params);
   const [state, setState] = useState<FeedState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -112,6 +129,7 @@ export function useFeed(params: FeedParams): FeedState & { refresh: () => void }
           languages: newsLanguages?.length ? newsLanguages : [language],
           region,
           timeRange,
+          topicId,
         },
         signal,
       );
@@ -123,6 +141,18 @@ export function useFeed(params: FeedParams): FeedState & { refresh: () => void }
         const fetchedAt = Date.now();
         saveCache(key, articles);
         setState({ status: "success", articles, fetchedAt, stale: false, refreshing: false });
+
+        if (richPreviews && loadImages) {
+          void enrichArticleImages(articles, { signal: controller.signal }).then((enriched) => {
+            if (controller.signal.aborted) return;
+            const changed = enriched.some((article, index) => article.imageUrl !== articles[index]?.imageUrl);
+            if (!changed) return;
+            saveCache(key, enriched);
+            setState((prev) =>
+              prev.status === "success" ? { ...prev, articles: enriched } : prev,
+            );
+          });
+        }
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;

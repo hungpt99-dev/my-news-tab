@@ -7,6 +7,8 @@ import { setSummary } from "../storage/readerStore";
 import type { Article } from "../types/news";
 import { articleId } from "../utils/articleId";
 import { formatRelativeDate } from "../utils/formatDate";
+import { ArticleImage } from "./ArticleImage";
+import { Icon } from "./Icon";
 
 interface Props {
   article: Article;
@@ -20,9 +22,28 @@ interface Props {
   number?: number;
   /** Highlight after a citation click revealed this article. */
   highlighted?: boolean;
+  /** First story of a topic spans two grid columns. */
+  lead?: boolean;
+  /** Per-topic image toggle. */
+  showImages?: boolean;
+  /** Global remote-image toggle (false shows placeholders instead). */
+  loadImages?: boolean;
 }
 
-export function ArticleCard({ article, summary, read, saved, onRead, onSave, onUnsave, number, highlighted = false }: Props) {
+export function ArticleCard({
+  article,
+  summary,
+  read,
+  saved,
+  onRead,
+  onSave,
+  onUnsave,
+  number,
+  highlighted = false,
+  lead = false,
+  showImages = true,
+  loadImages = true,
+}: Props) {
   const { language, region, t } = useI18n();
   const { settings, ready } = useAIContext();
   const [summarizing, setSummarizing] = useState(false);
@@ -49,62 +70,75 @@ export function ArticleCard({ article, summary, read, saved, onRead, onSave, onU
 
   return (
     <article
-      className={`article-card ${read ? "is-read" : "is-unread"}${highlighted ? " is-highlighted" : ""}`}
+      className={`article-card ${read ? "is-read" : "is-unread"}${highlighted ? " is-highlighted" : ""}${lead ? " is-lead" : ""}`}
       id={number ? `cite-${number}` : undefined}
     >
-      <div className="article-row1">
-        <span className="article-source">
-          {number !== undefined && <span className="article-cite-number">[{number}]</span>}
-          <span className="article-favicon" aria-hidden>
-            {article.source.charAt(0).toUpperCase() || "?"}
-          </span>
-          {article.source}
-          {when && <span className="article-dot"> · </span>}
-          {when && <span className="article-time">{when}</span>}
-        </span>
-        <button
-          className={`save-btn ${saved ? "saved" : ""}`}
-          onClick={() => (saved ? onUnsave(id) : onSave(article))}
-          aria-label={saved ? t("article.unsave") : t("article.save")}
-          aria-pressed={saved}
-          title={saved ? t("article.unsaveTitle") : t("article.saveTitle")}
+      {showImages && (
+        <a
+          href={article.url}
+          target="_blank"
+          rel="noreferrer"
+          className="article-media"
+          onClick={() => onRead(id)}
+          aria-hidden="true"
+          tabIndex={-1}
         >
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <path
-              d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.2L5 21V4.5a1 1 0 0 1 1-1Z"
-              fill={saved ? "currentColor" : "none"}
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
-      </div>
-      <a href={article.url} target="_blank" rel="noreferrer" className="article-title" onClick={() => onRead(id)}>
-        {!read && <span className="unread-dot" aria-hidden />}
-        {article.title}
-      </a>
-      {summary && <p className="article-summary">{summary}</p>}
-      {summaryError && (
-        <p className="article-summary-error" role="alert">
-          {summaryError}
-        </p>
+          <ArticleImage src={article.imageUrl} source={article.source} loadImages={loadImages} />
+          {number !== undefined && (
+            <span className="article-cite-number cite-badge">[{number}]</span>
+          )}
+        </a>
       )}
-      <div className="article-row4">
-        <span className="article-tag">#{article.source.toLowerCase().replace(/\s+/g, "")}</span>
-        {readingTime && <span className="article-readtime">{t("article.readTime", { minutes: readingTime })}</span>}
-        {!summary && (
+      <div className="article-body">
+        <div className="article-row1">
+          <span className="article-source">
+            {number !== undefined && !showImages && (
+              <span className="article-cite-number">[{number}]</span>
+            )}
+            <span className="article-favicon" aria-hidden>
+              {article.source.charAt(0).toUpperCase() || "?"}
+            </span>
+            <span className="article-source-name">{article.source}</span>
+            {when && <span className="article-dot"> · </span>}
+            {when && <span className="article-time">{when}</span>}
+          </span>
+        </div>
+        <a href={article.url} target="_blank" rel="noreferrer" className="article-title" onClick={() => onRead(id)}>
+          {article.title}
+        </a>
+        {summary && <p className="article-summary">{summary}</p>}
+        {summaryError && (
+          <p className="article-summary-error" role="alert">
+            {summaryError}
+          </p>
+        )}
+        <div className="article-footer">
+          <div className="article-footer-left">
+            {readingTime && <span className="article-readtime">{t("article.readTime", { minutes: readingTime })}</span>}
+            {!summary && (
+              <button
+                type="button"
+                className="summary-btn"
+                onClick={onSummarize}
+                disabled={summarizing}
+                title={ready ? undefined : t("search.keywordNote")}
+              >
+                {summarizing ? t("article.summarizing") : t("article.summarize")}
+              </button>
+            )}
+          </div>
           <button
             type="button"
-            className="summary-btn"
-            onClick={onSummarize}
-            disabled={summarizing}
-            title={ready ? undefined : t("search.keywordNote")}
+            className={`article-save-btn ${saved ? "saved" : ""}`}
+            onClick={() => (saved ? onUnsave(id) : onSave(article))}
+            aria-label={saved ? t("article.unsave") : t("article.save")}
+            aria-pressed={saved}
+            title={saved ? t("article.unsaveTitle") : t("article.saveTitle")}
           >
-            {summarizing ? t("article.summarizing") : t("article.summarize")}
+            <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={16} />
+            <span>{saved ? t("article.savedButton") : t("article.saveButton")}</span>
           </button>
-        )}
-        {!read && <span className="article-unread-label">{t("article.unread")}</span>}
+        </div>
       </div>
     </article>
   );

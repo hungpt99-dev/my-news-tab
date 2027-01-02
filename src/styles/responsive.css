@@ -1,0 +1,107 @@
+/* Breakpoints: sidebar collapses below 1000px; narrow windows get one grid column. */
+@media (max-width: 1000px) {
+  .sidebar {
+    width: var(--sidebar-collapsed-width);
+    padding: var(--space-4) var(--space-2);
+    align-items: center;
+  }
+
+  .sidebar .sidebar-label {
+    display: none;
+  }
+
+  .sidebar-item {
+    justify-content: center;
+    padding: var(--space-2);
+  }
+
+  .app-main {
+    margin-left: var(--sidebar-collapsed-width);
+  }
+}
+
+@media (max-width: 760px) {
+  .onboarding {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4);
+  }
+
+  .app-container {
+    padding: 0 var(--space-4) var(--space-5);
+  }
+
+  .topic-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .topic-controls {
+    width: 100%;
+  }
+
+  .search-meta {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+}
+
+@media (max-width: 640px) {
+  .news-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .news-grid > li.is-lead {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 620px) {
+  .onboarding-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .search-bar {
+    padding-left: var(--space-3);
+  }
+
+  .search-submit {
+    padding: 0 var(--space-3);
+  }
+
+  .settings-card {
+    padding: var(--space-4);
+  }
+
+  .sources-menu {
+    right: auto;
+    left: 0;
+  }
+}
+
+@media (max-width: 1000px) {
+  .app-shell.sidebar-right .app-main,
+  .app-shell.sidebar-right.sidebar-collapsed .app-main {
+    margin-left: 0;
+    margin-right: var(--sidebar-collapsed-width);
+  }
+
+  .app-shell:not(.sidebar-right) .app-main {
+    margin-left: var(--sidebar-collapsed-width);
+    margin-right: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  html[data-grid-columns] .news-widget .news-grid,
+  .news-widget[data-columns] .news-grid,
+  .news-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  html[data-view="magazine"] .news-grid > li.is-lead,
+  .news-widget[data-view="magazine"] .news-grid > li.is-lead,
+  .news-grid > li.is-lead {
+    grid-column: auto !important;
+  }
+}

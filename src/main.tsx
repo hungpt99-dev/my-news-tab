@@ -4,7 +4,7 @@ import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { I18nContext, createTranslator } from "./i18n";
 import { loadPrefs } from "./storage/prefsStorage";
-import "./styles/global.css";
+import "./styles/index.css";
 
 const prefs = loadPrefs();
 const language = prefs.language;

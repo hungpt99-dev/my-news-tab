@@ -7,6 +7,7 @@ import {
 import { clearBackgroundImage, loadPrefs, sanitizePrefs, savePrefs, type Prefs } from "../storage/prefsStorage";
 import { clearAllApiKeys, saveAISettings } from "../ai/settings";
 import { isHttpUrl } from "../utils/url";
+import { normalizeHttpsImageUrl } from "../utils/image";
 import type { FilterState, SavedArticle, TopicFeed } from "../types/tab";
 
 export const EXPORT_APP_ID = "my-news-tab";
@@ -68,12 +69,14 @@ function sanitizeSavedArticles(raw: unknown): SavedArticle[] | null {
     if (typeof item.id !== "string" || !item.id) return null;
     if (typeof item.title !== "string" || typeof item.url !== "string") return null;
     if (!isHttpUrl(item.url)) return null;
+    const imageUrl = typeof item.imageUrl === "string" ? normalizeHttpsImageUrl(item.imageUrl) : undefined;
     out.push({
       id: item.id,
       title: item.title,
       url: item.url,
       source: typeof item.source === "string" ? item.source : "",
       ...(typeof item.summary === "string" && item.summary ? { summary: item.summary } : {}),
+      ...(imageUrl ? { imageUrl } : {}),
       savedAt: typeof item.savedAt === "number" && Number.isFinite(item.savedAt) ? item.savedAt : 0,
     });
   }

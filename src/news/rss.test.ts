@@ -67,6 +67,66 @@ describe("parseFeedXml", () => {
   });
 });
 
+describe("feed image parsing", () => {
+  const xml = `<?xml version="1.0"?><rss version="2.0"
+    xmlns:media="http://search.yahoo.com/mrss/"
+    xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
+    <item>
+      <title>Media content image</title>
+      <link>https://example.com/a</link>
+      <media:content url="https://cdn.example.com/a.jpg" medium="image" width="1200" height="800"/>
+      <media:thumbnail url="https://cdn.example.com/thumb.jpg"/>
+    </item>
+    <item>
+      <title>Thumbnail fallback</title>
+      <link>https://example.com/b</link>
+      <media:content url="http://cdn.example.com/http.jpg" medium="image"/>
+      <media:thumbnail url="https://cdn.example.com/thumb-only.jpg"/>
+    </item>
+    <item>
+      <title>Encoded HTML image</title>
+      <link>https://example.com/c</link>
+      <enclosure url="https://cdn.example.com/clip.mp3" type="audio/mpeg"/>
+      <content:encoded><![CDATA[<p>Hello <img src="https://cdn.example.com/first.webp" width="640" height="360"></p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Description text with content image</title>
+      <link>https://example.com/content-image</link>
+      <description>Plain description without an image</description>
+      <content:encoded><![CDATA[<p>Body</p><img src="https://cdn.example.com/body.jpg"/>]]></content:encoded>
+    </item>
+    <item>
+      <title>Tracking pixel rejected</title>
+      <link>https://example.com/d</link>
+      <description><![CDATA[<img src="https://cdn.example.com/pixel.gif" width="1" height="1">]]></description>
+    </item>
+    <item>
+      <title>Http image rejected</title>
+      <link>https://example.com/e</link>
+      <enclosure url="http://cdn.example.com/http.jpg" type="image/jpeg"/>
+      <description><![CDATA[<img src="http://cdn.example.com/http.jpg">]]></description>
+    </item>
+  </channel></rss>`;
+
+  it("parses media:content, media:thumbnail and embedded HTML images with HTTPS only", () => {
+    const articles = parseFeedXml(xml, "Feed");
+    expect(articles.find((a) => a.url === "https://example.com/a")?.imageUrl).toBe(
+      "https://cdn.example.com/a.jpg",
+    );
+    expect(articles.find((a) => a.url === "https://example.com/b")?.imageUrl).toBe(
+      "https://cdn.example.com/thumb-only.jpg",
+    );
+    expect(articles.find((a) => a.url === "https://example.com/c")?.imageUrl).toBe(
+      "https://cdn.example.com/first.webp",
+    );
+    expect(articles.find((a) => a.url === "https://example.com/content-image")?.imageUrl).toBe(
+      "https://cdn.example.com/body.jpg",
+    );
+    expect(articles.find((a) => a.url === "https://example.com/d")?.imageUrl).toBeUndefined();
+    expect(articles.find((a) => a.url === "https://example.com/e")?.imageUrl).toBeUndefined();
+  });
+});
+
 describe("Google News parsing", () => {
   it("strips the trailing publisher suffix from titles", () => {
     const xml = `<rss><channel><item>

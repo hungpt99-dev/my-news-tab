@@ -1,0 +1,1906 @@
+{
+  "checkedAt": "2027-01-02T06:21:35.678Z",
+  "urlChecks": [
+    {
+      "key": "US:en",
+      "topic": "world",
+      "id": "npr-world",
+      "url": "https://feeds.npr.org/1004/rss.xml",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "US:en",
+      "topic": "technology",
+      "id": "npr-tech",
+      "url": "https://feeds.npr.org/1019/rss.xml",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "US:en",
+      "topic": "business",
+      "id": "npr-business",
+      "url": "https://feeds.npr.org/1006/rss.xml",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "US:en",
+      "topic": "science",
+      "id": "npr-science",
+      "url": "https://feeds.npr.org/1007/rss.xml",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "US:en",
+      "topic": "health",
+      "id": "npr-health",
+      "url": "https://feeds.npr.org/1128/rss.xml",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "US:en",
+      "topic": "sports",
+      "id": "cbs-sports",
+      "url": "https://www.cbssports.com/rss/headlines/",
+      "status": 200,
+      "items": 36,
+      "images": 36
+    },
+    {
+      "key": "US:en",
+      "topic": "entertainment",
+      "id": "variety",
+      "url": "https://variety.com/feed/",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "US:en",
+      "topic": "politics",
+      "id": "npr-politics",
+      "url": "https://feeds.npr.org/1014/rss.xml",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "US:en",
+      "topic": "climate",
+      "id": "npr-climate",
+      "url": "https://feeds.npr.org/1167/rss.xml",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "US:en",
+      "topic": "culture",
+      "id": "npr-culture",
+      "url": "https://feeds.npr.org/1008/rss.xml",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "GB:en",
+      "topic": "world",
+      "id": "bbc-world",
+      "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "status": 200,
+      "items": 41,
+      "images": 41
+    },
+    {
+      "key": "GB:en",
+      "topic": "technology",
+      "id": "bbc-tech",
+      "url": "https://feeds.bbci.co.uk/news/technology/rss.xml",
+      "status": 200,
+      "items": 21,
+      "images": 21
+    },
+    {
+      "key": "GB:en",
+      "topic": "business",
+      "id": "bbc-business",
+      "url": "https://feeds.bbci.co.uk/news/business/rss.xml",
+      "status": 200,
+      "items": 51,
+      "images": 51
+    },
+    {
+      "key": "GB:en",
+      "topic": "science",
+      "id": "bbc-science",
+      "url": "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
+      "status": 200,
+      "items": 42,
+      "images": 42
+    },
+    {
+      "key": "GB:en",
+      "topic": "health",
+      "id": "bbc-health",
+      "url": "https://feeds.bbci.co.uk/news/health/rss.xml",
+      "status": 200,
+      "items": 57,
+      "images": 57
+    },
+    {
+      "key": "GB:en",
+      "topic": "sports",
+      "id": "bbc-sport",
+      "url": "https://feeds.bbci.co.uk/sport/rss.xml",
+      "status": 200,
+      "items": 64,
+      "images": 64
+    },
+    {
+      "key": "GB:en",
+      "topic": "entertainment",
+      "id": "bbc-ent",
+      "url": "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml",
+      "status": 200,
+      "items": 24,
+      "images": 24
+    },
+    {
+      "key": "GB:en",
+      "topic": "politics",
+      "id": "bbc-politics",
+      "url": "https://feeds.bbci.co.uk/news/politics/rss.xml",
+      "status": 200,
+      "items": 62,
+      "images": 62
+    },
+    {
+      "key": "GB:en",
+      "topic": "climate",
+      "id": "carbonbrief",
+      "url": "https://www.carbonbrief.org/feed/",
+      "status": 200,
+      "items": 12,
+      "images": 11
+    },
+    {
+      "key": "GB:en",
+      "topic": "culture",
+      "id": "bbc-arts",
+      "url": "https://feeds.bbci.co.uk/arts/rss.xml",
+      "status": 200,
+      "items": 5,
+      "images": 5
+    },
+    {
+      "key": "AU:en",
+      "topic": "world",
+      "id": "abc-world",
+      "url": "https://www.abc.net.au/news/feed/104217382/rss.xml",
+      "status": 200,
+      "items": 4,
+      "images": 4
+    },
+    {
+      "key": "AU:en",
+      "topic": "world",
+      "id": "smh-world",
+      "url": "https://www.smh.com.au/rss/world.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "AU:en",
+      "topic": "technology",
+      "id": "abc-tech",
+      "url": "https://www.abc.net.au/news/feed/105150694/rss.xml",
+      "status": 200,
+      "items": 25,
+      "images": 25
+    },
+    {
+      "key": "AU:en",
+      "topic": "technology",
+      "id": "smh-tech",
+      "url": "https://www.smh.com.au/rss/technology.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "AU:en",
+      "topic": "business",
+      "id": "abc-business",
+      "url": "https://www.abc.net.au/news/feed/104217374/rss.xml",
+      "status": 200,
+      "items": 4,
+      "images": 4
+    },
+    {
+      "key": "AU:en",
+      "topic": "business",
+      "id": "smh-business",
+      "url": "https://www.smh.com.au/rss/business.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "AU:en",
+      "topic": "science",
+      "id": "abc-science",
+      "url": "https://www.abc.net.au/news/feed/105147188/rss.xml",
+      "status": 200,
+      "items": 25,
+      "images": 25
+    },
+    {
+      "key": "AU:en",
+      "topic": "health",
+      "id": "abc-health",
+      "url": "https://www.abc.net.au/news/feed/11042408/rss.xml",
+      "status": 200,
+      "items": 6,
+      "images": 6
+    },
+    {
+      "key": "AU:en",
+      "topic": "health",
+      "id": "smh-lifestyle",
+      "url": "https://www.smh.com.au/rss/lifestyle.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "AU:en",
+      "topic": "sports",
+      "id": "abc-sport",
+      "url": "https://www.abc.net.au/news/feed/103728570/rss.xml",
+      "status": 200,
+      "items": 2,
+      "images": 2
+    },
+    {
+      "key": "AU:en",
+      "topic": "sports",
+      "id": "smh-sport",
+      "url": "https://www.smh.com.au/rss/sport.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "AU:en",
+      "topic": "entertainment",
+      "id": "abc-ent",
+      "url": "https://www.abc.net.au/news/feed/103728568/rss.xml",
+      "status": 200,
+      "items": 4,
+      "images": 4
+    },
+    {
+      "key": "AU:en",
+      "topic": "entertainment",
+      "id": "smh-culture",
+      "url": "https://www.smh.com.au/rss/culture.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "AU:en",
+      "topic": "politics",
+      "id": "abc-politics",
+      "url": "https://www.abc.net.au/news/feed/104217372/rss.xml",
+      "status": 200,
+      "items": 4,
+      "images": 4
+    },
+    {
+      "key": "AU:en",
+      "topic": "politics",
+      "id": "smh-national",
+      "url": "https://www.smh.com.au/rss/national.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "AU:en",
+      "topic": "climate",
+      "id": "abc-climate",
+      "url": "https://www.abc.net.au/news/feed/1450/rss.xml",
+      "status": 200,
+      "items": 25,
+      "images": 25
+    },
+    {
+      "key": "AU:en",
+      "topic": "climate",
+      "id": "smh-environment",
+      "url": "https://www.smh.com.au/rss/environment.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "CA:en",
+      "topic": "world",
+      "id": "cbc-world",
+      "url": "https://www.cbc.ca/webfeed/rss/rss-world",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "CA:en",
+      "topic": "world",
+      "id": "global-world",
+      "url": "https://globalnews.ca/world/feed/",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "CA:en",
+      "topic": "technology",
+      "id": "cbc-tech",
+      "url": "https://www.cbc.ca/webfeed/rss/rss-technology",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "CA:en",
+      "topic": "technology",
+      "id": "global-tech",
+      "url": "https://globalnews.ca/tech/feed/",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "CA:en",
+      "topic": "business",
+      "id": "cbc-business",
+      "url": "https://www.cbc.ca/webfeed/rss/rss-business",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "CA:en",
+      "topic": "business",
+      "id": "global-money",
+      "url": "https://globalnews.ca/money/feed/",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "CA:en",
+      "topic": "science",
+      "id": "global-science",
+      "url": "https://globalnews.ca/science/feed/",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "CA:en",
+      "topic": "health",
+      "id": "cbc-health",
+      "url": "https://www.cbc.ca/webfeed/rss/rss-health",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "CA:en",
+      "topic": "health",
+      "id": "global-health",
+      "url": "https://globalnews.ca/health/feed/",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "CA:en",
+      "topic": "sports",
+      "id": "cbc-sports",
+      "url": "https://www.cbc.ca/webfeed/rss/rss-sports",
+      "status": 200,
+      "items": 19,
+      "images": 19
+    },
+    {
+      "key": "CA:en",
+      "topic": "sports",
+      "id": "global-sports",
+      "url": "https://globalnews.ca/sports/feed/",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "CA:en",
+      "topic": "entertainment",
+      "id": "global-ent",
+      "url": "https://globalnews.ca/entertainment/feed/",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "CA:en",
+      "topic": "politics",
+      "id": "cbc-politics",
+      "url": "https://www.cbc.ca/webfeed/rss/rss-politics",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "CA:en",
+      "topic": "politics",
+      "id": "global-politics",
+      "url": "https://globalnews.ca/politics/feed/",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "CA:en",
+      "topic": "climate",
+      "id": "global-environment",
+      "url": "https://globalnews.ca/environment/feed/",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "CA:en",
+      "topic": "culture",
+      "id": "cbc-arts",
+      "url": "https://www.cbc.ca/webfeed/rss/rss-arts",
+      "status": 200,
+      "items": 19,
+      "images": 19
+    },
+    {
+      "key": "CA:fr",
+      "topic": "world",
+      "id": "rc-world",
+      "url": "https://ici.radio-canada.ca/rss/96",
+      "status": 200,
+      "items": 50,
+      "images": 50
+    },
+    {
+      "key": "CA:fr",
+      "topic": "technology",
+      "id": "rc-tech",
+      "url": "https://ici.radio-canada.ca/rss/4169",
+      "status": 200,
+      "items": 50,
+      "images": 50
+    },
+    {
+      "key": "CA:fr",
+      "topic": "business",
+      "id": "rc-business",
+      "url": "https://ici.radio-canada.ca/rss/5717",
+      "status": 200,
+      "items": 50,
+      "images": 50
+    },
+    {
+      "key": "CA:fr",
+      "topic": "science",
+      "id": "rc-science",
+      "url": "https://ici.radio-canada.ca/rss/4165",
+      "status": 200,
+      "items": 50,
+      "images": 50
+    },
+    {
+      "key": "CA:fr",
+      "topic": "health",
+      "id": "rc-health",
+      "url": "https://ici.radio-canada.ca/rss/4171",
+      "status": 200,
+      "items": 50,
+      "images": 50
+    },
+    {
+      "key": "CA:fr",
+      "topic": "sports",
+      "id": "rc-sports",
+      "url": "https://ici.radio-canada.ca/rss/1000055",
+      "status": 200,
+      "items": 50,
+      "images": 47
+    },
+    {
+      "key": "CA:fr",
+      "topic": "entertainment",
+      "id": "rc-ent",
+      "url": "https://ici.radio-canada.ca/rss/4167",
+      "status": 200,
+      "items": 50,
+      "images": 50
+    },
+    {
+      "key": "CA:fr",
+      "topic": "politics",
+      "id": "rc-politics",
+      "url": "https://ici.radio-canada.ca/rss/4175",
+      "status": 200,
+      "items": 50,
+      "images": 50
+    },
+    {
+      "key": "CA:fr",
+      "topic": "climate",
+      "id": "rc-climate",
+      "url": "https://ici.radio-canada.ca/rss/92408",
+      "status": 200,
+      "items": 50,
+      "images": 50
+    },
+    {
+      "key": "CA:fr",
+      "topic": "culture",
+      "id": "rc-culture",
+      "url": "https://ici.radio-canada.ca/rss/4163",
+      "status": 200,
+      "items": 16,
+      "images": 16
+    },
+    {
+      "key": "IN:en",
+      "topic": "world",
+      "id": "ie-world",
+      "url": "https://indianexpress.com/section/world/feed/",
+      "status": 200,
+      "items": 200,
+      "images": 200
+    },
+    {
+      "key": "IN:en",
+      "topic": "technology",
+      "id": "ie-tech",
+      "url": "https://indianexpress.com/section/technology/feed/",
+      "status": 200,
+      "items": 200,
+      "images": 200
+    },
+    {
+      "key": "IN:en",
+      "topic": "business",
+      "id": "ie-business",
+      "url": "https://indianexpress.com/section/business/feed/",
+      "status": 200,
+      "items": 200,
+      "images": 200
+    },
+    {
+      "key": "IN:en",
+      "topic": "science",
+      "id": "ie-science",
+      "url": "https://indianexpress.com/section/science/feed/",
+      "status": 200,
+      "items": 200,
+      "images": 200
+    },
+    {
+      "key": "IN:en",
+      "topic": "health",
+      "id": "ie-health",
+      "url": "https://indianexpress.com/section/health/feed/",
+      "status": 200,
+      "items": 200,
+      "images": 200
+    },
+    {
+      "key": "IN:en",
+      "topic": "sports",
+      "id": "ie-sports",
+      "url": "https://indianexpress.com/section/sports/feed/",
+      "status": 200,
+      "items": 200,
+      "images": 200
+    },
+    {
+      "key": "IN:en",
+      "topic": "entertainment",
+      "id": "ie-ent",
+      "url": "https://indianexpress.com/section/entertainment/feed/",
+      "status": 200,
+      "items": 200,
+      "images": 200
+    },
+    {
+      "key": "IN:en",
+      "topic": "politics",
+      "id": "ie-politics",
+      "url": "https://indianexpress.com/section/politics/feed/",
+      "status": 200,
+      "items": 6,
+      "images": 6
+    },
+    {
+      "key": "IN:en",
+      "topic": "climate",
+      "id": "mongabay-india",
+      "url": "https://india.mongabay.com/feed/",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "IN:en",
+      "topic": "culture",
+      "id": "ie-culture",
+      "url": "https://indianexpress.com/section/art-and-culture/feed/",
+      "status": 200,
+      "items": 200,
+      "images": 200
+    },
+    {
+      "key": "VN:vi",
+      "topic": "world",
+      "id": "vnexpress-world",
+      "url": "https://vnexpress.net/rss/the-gioi.rss",
+      "status": 200,
+      "items": 60,
+      "images": 60
+    },
+    {
+      "key": "VN:vi",
+      "topic": "technology",
+      "id": "vnexpress-tech",
+      "url": "https://vnexpress.net/rss/so-hoa.rss",
+      "status": 200,
+      "items": 60,
+      "images": 60
+    },
+    {
+      "key": "VN:vi",
+      "topic": "business",
+      "id": "vnexpress-business",
+      "url": "https://vnexpress.net/rss/kinh-doanh.rss",
+      "status": 200,
+      "items": 60,
+      "images": 60
+    },
+    {
+      "key": "VN:vi",
+      "topic": "science",
+      "id": "vnexpress-science",
+      "url": "https://vnexpress.net/rss/khoa-hoc.rss",
+      "status": 200,
+      "items": 60,
+      "images": 60
+    },
+    {
+      "key": "VN:vi",
+      "topic": "health",
+      "id": "vnexpress-health",
+      "url": "https://vnexpress.net/rss/suc-khoe.rss",
+      "status": 200,
+      "items": 60,
+      "images": 60
+    },
+    {
+      "key": "VN:vi",
+      "topic": "sports",
+      "id": "vnexpress-sports",
+      "url": "https://vnexpress.net/rss/the-thao.rss",
+      "status": 200,
+      "items": 60,
+      "images": 60
+    },
+    {
+      "key": "VN:vi",
+      "topic": "entertainment",
+      "id": "vnexpress-ent",
+      "url": "https://vnexpress.net/rss/giai-tri.rss",
+      "status": 200,
+      "items": 60,
+      "images": 60
+    },
+    {
+      "key": "VN:vi",
+      "topic": "politics",
+      "id": "vnexpress-politics",
+      "url": "https://vnexpress.net/rss/thoi-su.rss",
+      "status": 200,
+      "items": 60,
+      "images": 60
+    },
+    {
+      "key": "VN:vi",
+      "topic": "climate",
+      "id": "vnexpress-climate",
+      "url": "https://vnexpress.net/rss/moi-truong.rss",
+      "status": 200,
+      "items": 60,
+      "images": 60
+    },
+    {
+      "key": "VN:vi",
+      "topic": "culture",
+      "id": "vnexpress-culture",
+      "url": "https://vnexpress.net/rss/van-hoa.rss",
+      "status": 200,
+      "items": 60,
+      "images": 60
+    },
+    {
+      "key": "ES:es",
+      "topic": "world",
+      "id": "elpais-world",
+      "url": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/internacional/portada",
+      "status": 200,
+      "items": 23,
+      "images": 23
+    },
+    {
+      "key": "ES:es",
+      "topic": "technology",
+      "id": "elpais-tech",
+      "url": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/tecnologia/portada",
+      "status": 200,
+      "items": 22,
+      "images": 18
+    },
+    {
+      "key": "ES:es",
+      "topic": "business",
+      "id": "elpais-business",
+      "url": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/economia/portada",
+      "status": 200,
+      "items": 41,
+      "images": 40
+    },
+    {
+      "key": "ES:es",
+      "topic": "science",
+      "id": "elpais-science",
+      "url": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/ciencia/portada",
+      "status": 200,
+      "items": 27,
+      "images": 27
+    },
+    {
+      "key": "ES:es",
+      "topic": "health",
+      "id": "lavanguardia-health",
+      "url": "https://www.lavanguardia.com/rss/salud.xml",
+      "status": 200,
+      "items": 56,
+      "images": 56
+    },
+    {
+      "key": "ES:es",
+      "topic": "sports",
+      "id": "elpais-sports",
+      "url": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/deportes/portada",
+      "status": 200,
+      "items": 33,
+      "images": 31
+    },
+    {
+      "key": "ES:es",
+      "topic": "entertainment",
+      "id": "elpais-ent",
+      "url": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/television/portada",
+      "status": 200,
+      "items": 18,
+      "images": 17
+    },
+    {
+      "key": "ES:es",
+      "topic": "politics",
+      "id": "elpais-politics",
+      "url": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/espana/portada",
+      "status": 200,
+      "items": 19,
+      "images": 19
+    },
+    {
+      "key": "ES:es",
+      "topic": "climate",
+      "id": "elpais-climate",
+      "url": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/clima-y-medio-ambiente/portada",
+      "status": 200,
+      "items": 20,
+      "images": 19
+    },
+    {
+      "key": "ES:es",
+      "topic": "culture",
+      "id": "elpais-culture",
+      "url": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/cultura/portada",
+      "status": 200,
+      "items": 40,
+      "images": 39
+    },
+    {
+      "key": "MX:es",
+      "topic": "world",
+      "id": "excelsior-world",
+      "url": "https://www.excelsior.com.mx/rss/internacional",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "MX:es",
+      "topic": "world",
+      "id": "elfinanciero-world",
+      "url": "https://www.elfinanciero.com.mx/arc/outboundfeeds/rss/category/mundo/?outputType=xml",
+      "status": 200,
+      "items": 23,
+      "images": 23
+    },
+    {
+      "key": "MX:es",
+      "topic": "technology",
+      "id": "excelsior-tech",
+      "url": "https://www.excelsior.com.mx/rss/tecnologia",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "MX:es",
+      "topic": "business",
+      "id": "excelsior-business",
+      "url": "https://www.excelsior.com.mx/rss/finanzas",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "MX:es",
+      "topic": "business",
+      "id": "expansion-business",
+      "url": "https://expansion.mx/rss",
+      "status": 200,
+      "items": 37,
+      "images": 37
+    },
+    {
+      "key": "MX:es",
+      "topic": "science",
+      "id": "elfinanciero-science",
+      "url": "https://www.elfinanciero.com.mx/arc/outboundfeeds/rss/?outputType=xml",
+      "status": 200,
+      "items": 87,
+      "images": 87
+    },
+    {
+      "key": "MX:es",
+      "topic": "health",
+      "id": "excelsior-health",
+      "url": "https://www.excelsior.com.mx/rss/salud",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "MX:es",
+      "topic": "sports",
+      "id": "excelsior-sports",
+      "url": "https://www.excelsior.com.mx/rss/deportes",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "MX:es",
+      "topic": "sports",
+      "id": "elfinanciero-sports",
+      "url": "https://www.elfinanciero.com.mx/arc/outboundfeeds/rss/category/deportes/?outputType=xml",
+      "status": 200,
+      "items": 4,
+      "images": 4
+    },
+    {
+      "key": "MX:es",
+      "topic": "entertainment",
+      "id": "excelsior-ent",
+      "url": "https://www.excelsior.com.mx/rss/espectaculos",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "MX:es",
+      "topic": "politics",
+      "id": "excelsior-politics",
+      "url": "https://www.excelsior.com.mx/rss/politica",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "MX:es",
+      "topic": "climate",
+      "id": "greenpeace-mx",
+      "url": "https://www.greenpeace.org/mexico/feed/",
+      "status": 200,
+      "items": 10,
+      "images": 9
+    },
+    {
+      "key": "MX:es",
+      "topic": "culture",
+      "id": "excelsior-culture",
+      "url": "https://www.excelsior.com.mx/rss/cultura",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "MX:es",
+      "topic": "culture",
+      "id": "chilango",
+      "url": "https://www.chilango.com/feed/",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "JP:ja",
+      "topic": "world",
+      "id": "fnn-world",
+      "url": "https://www.fnn.jp/list/feed/rss",
+      "status": 200,
+      "items": 50,
+      "images": 48
+    },
+    {
+      "key": "JP:ja",
+      "topic": "technology",
+      "id": "ascii-tech",
+      "url": "https://ascii.jp/rss.xml",
+      "status": 200,
+      "items": 30,
+      "images": 30
+    },
+    {
+      "key": "JP:ja",
+      "topic": "business",
+      "id": "toyo-business",
+      "url": "https://toyokeizai.net/list/feed/rss",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "JP:ja",
+      "topic": "science",
+      "id": "gizmodo-science",
+      "url": "https://www.gizmodo.jp/feed/index.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "JP:ja",
+      "topic": "health",
+      "id": "huffpost-health",
+      "url": "https://www.huffingtonpost.jp/feeds/index.xml",
+      "status": 200,
+      "items": 30,
+      "images": 30
+    },
+    {
+      "key": "JP:ja",
+      "topic": "sports",
+      "id": "the-answer-sports",
+      "url": "https://the-ans.jp/feed/",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "JP:ja",
+      "topic": "sports",
+      "id": "footballchannel-sports",
+      "url": "https://www.footballchannel.jp/feed/",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "JP:ja",
+      "topic": "entertainment",
+      "id": "dailyshincho-ent",
+      "url": "https://www.dailyshincho.jp/rss/",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "JP:ja",
+      "topic": "politics",
+      "id": "bi-politics",
+      "url": "https://www.businessinsider.jp/feed/index.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "JP:ja",
+      "topic": "climate",
+      "id": "fnn-climate",
+      "url": "https://www.fnn.jp/list/feed/rss?station=FujiTV",
+      "status": 200,
+      "items": 50,
+      "images": 43
+    },
+    {
+      "key": "DE:de",
+      "topic": "world",
+      "id": "tagesschau-world",
+      "url": "https://www.tagesschau.de/ausland/index~rss2.xml",
+      "status": 200,
+      "items": 70,
+      "images": 69
+    },
+    {
+      "key": "DE:de",
+      "topic": "technology",
+      "id": "spiegel-tech",
+      "url": "https://www.spiegel.de/netzwelt/index.rss",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "DE:de",
+      "topic": "business",
+      "id": "tagesschau-business",
+      "url": "https://www.tagesschau.de/wirtschaft/index~rss2.xml",
+      "status": 200,
+      "items": 29,
+      "images": 28
+    },
+    {
+      "key": "DE:de",
+      "topic": "science",
+      "id": "tagesschau-science",
+      "url": "https://www.tagesschau.de/wissen/index~rss2.xml",
+      "status": 200,
+      "items": 49,
+      "images": 46
+    },
+    {
+      "key": "DE:de",
+      "topic": "health",
+      "id": "spiegel-health",
+      "url": "https://www.spiegel.de/gesundheit/index.rss",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "DE:de",
+      "topic": "sports",
+      "id": "tagesschau-sports",
+      "url": "https://www.tagesschau.de/sport/index~rss2.xml",
+      "status": 200,
+      "items": 27,
+      "images": 27
+    },
+    {
+      "key": "DE:de",
+      "topic": "entertainment",
+      "id": "spiegel-ent",
+      "url": "https://www.spiegel.de/kultur/index.rss",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "DE:de",
+      "topic": "politics",
+      "id": "tagesschau-politics",
+      "url": "https://www.tagesschau.de/inland/index~rss2.xml",
+      "status": 200,
+      "items": 49,
+      "images": 49
+    },
+    {
+      "key": "DE:de",
+      "topic": "climate",
+      "id": "spiegel-climate",
+      "url": "https://www.spiegel.de/wissenschaft/natur/index.rss",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "DE:de",
+      "topic": "culture",
+      "id": "tagesschau-culture",
+      "url": "https://www.tagesschau.de/kultur/index~rss2.xml",
+      "status": 200,
+      "items": 60,
+      "images": 60
+    },
+    {
+      "key": "FR:fr",
+      "topic": "world",
+      "id": "lemonde-world",
+      "url": "https://www.lemonde.fr/international/rss_full.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "FR:fr",
+      "topic": "technology",
+      "id": "lemonde-tech",
+      "url": "https://www.lemonde.fr/technologies/rss_full.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "FR:fr",
+      "topic": "business",
+      "id": "lemonde-business",
+      "url": "https://www.lemonde.fr/economie/rss_full.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "FR:fr",
+      "topic": "science",
+      "id": "lemonde-science",
+      "url": "https://www.lemonde.fr/sciences/rss_full.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "FR:fr",
+      "topic": "health",
+      "id": "lemonde-health",
+      "url": "https://www.lemonde.fr/sante/rss_full.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "FR:fr",
+      "topic": "sports",
+      "id": "lemonde-sports",
+      "url": "https://www.lemonde.fr/sport/rss_full.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "FR:fr",
+      "topic": "entertainment",
+      "id": "lemonde-ent",
+      "url": "https://www.lemonde.fr/culture/rss_full.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "FR:fr",
+      "topic": "politics",
+      "id": "lemonde-politics",
+      "url": "https://www.lemonde.fr/politique/rss_full.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "FR:fr",
+      "topic": "climate",
+      "id": "lemonde-climate",
+      "url": "https://www.lemonde.fr/planete/rss_full.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "US:en",
+      "topic": "pack",
+      "id": "npr",
+      "url": "https://feeds.npr.org/1001/rss.xml",
+      "status": 200,
+      "items": 10,
+      "images": 10
+    },
+    {
+      "key": "GB:en",
+      "topic": "pack",
+      "id": "bbc",
+      "url": "https://feeds.bbci.co.uk/news/rss.xml",
+      "status": 200,
+      "items": 36,
+      "images": 36
+    },
+    {
+      "key": "AU:en",
+      "topic": "pack",
+      "id": "abc-au",
+      "url": "https://www.abc.net.au/news/feed/51120/rss.xml",
+      "status": 200,
+      "items": 25,
+      "images": 25
+    },
+    {
+      "key": "AU:en",
+      "topic": "pack",
+      "id": "smh",
+      "url": "https://www.smh.com.au/rss/feed.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "CA:en",
+      "topic": "pack",
+      "id": "cbc",
+      "url": "https://rss.cbc.ca/lineup/topstories.xml",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "IN:en",
+      "topic": "pack",
+      "id": "indianexpress",
+      "url": "https://indianexpress.com/section/india/feed/",
+      "status": 200,
+      "items": 200,
+      "images": 200
+    },
+    {
+      "key": "IN:en",
+      "topic": "pack",
+      "id": "ndtv",
+      "url": "https://feeds.feedburner.com/ndtvnews-top-stories",
+      "status": 200,
+      "items": 20,
+      "images": 20
+    },
+    {
+      "key": "IN:en",
+      "topic": "pack",
+      "id": "toi",
+      "url": "https://timesofindia.indiatimes.com/rssfeedstopstories.cms",
+      "status": 200,
+      "items": 46,
+      "images": 46
+    },
+    {
+      "key": "VN:vi",
+      "topic": "pack",
+      "id": "vnexpress",
+      "url": "https://vnexpress.net/rss/tin-moi-nhat.rss",
+      "status": 200,
+      "items": 49,
+      "images": 49
+    },
+    {
+      "key": "VN:vi",
+      "topic": "pack",
+      "id": "tuoitre",
+      "url": "https://tuoitre.vn/rss/tin-moi-nhat.rss",
+      "status": 200,
+      "items": 50,
+      "images": 50
+    },
+    {
+      "key": "VN:vi",
+      "topic": "pack",
+      "id": "dantri",
+      "url": "https://dantri.com.vn/rss/home.rss",
+      "status": 200,
+      "items": 100,
+      "images": 100
+    },
+    {
+      "key": "VN:vi",
+      "topic": "pack",
+      "id": "thanhnien",
+      "url": "https://thanhnien.vn/rss/home.rss",
+      "status": 200,
+      "items": 60,
+      "images": 60
+    },
+    {
+      "key": "VN:vi",
+      "topic": "pack",
+      "id": "tienphong",
+      "url": "https://tienphong.vn/rss/home.rss",
+      "status": 200,
+      "items": 50,
+      "images": 50
+    },
+    {
+      "key": "VN:vi",
+      "topic": "pack",
+      "id": "vietnamnet",
+      "url": "https://vietnamnet.vn/rss/thoi-su.rss",
+      "status": 200,
+      "items": 1000,
+      "images": 1000
+    },
+    {
+      "key": "ES:es",
+      "topic": "pack",
+      "id": "elpais",
+      "url": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada",
+      "status": 200,
+      "items": 143,
+      "images": 141
+    },
+    {
+      "key": "JP:ja",
+      "topic": "pack",
+      "id": "nhk",
+      "url": "https://www3.nhk.or.jp/rss/news/cat0.xml",
+      "status": 200,
+      "items": 7,
+      "images": 0
+    },
+    {
+      "key": "DE:de",
+      "topic": "pack",
+      "id": "tagesschau",
+      "url": "https://www.tagesschau.de/xml/rss2/",
+      "status": 200,
+      "items": 40,
+      "images": 39
+    },
+    {
+      "key": "FR:fr",
+      "topic": "pack",
+      "id": "lemonde",
+      "url": "https://www.lemonde.fr/rss/une.xml",
+      "status": 200,
+      "items": 16,
+      "images": 16
+    },
+    {
+      "key": "FR:fr",
+      "topic": "pack",
+      "id": "france24",
+      "url": "https://www.france24.com/fr/rss",
+      "status": 200,
+      "items": 24,
+      "images": 23
+    }
+  ],
+  "topicImageStats": {
+    "US:en": {
+      "world": {
+        "first20": 10,
+        "withImage": 6
+      },
+      "technology": {
+        "first20": 10,
+        "withImage": 7
+      },
+      "business": {
+        "first20": 10,
+        "withImage": 5
+      },
+      "science": {
+        "first20": 10,
+        "withImage": 5
+      },
+      "health": {
+        "first20": 10,
+        "withImage": 4
+      },
+      "sports": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "entertainment": {
+        "first20": 10,
+        "withImage": 10
+      },
+      "politics": {
+        "first20": 10,
+        "withImage": 5
+      },
+      "climate": {
+        "first20": 10,
+        "withImage": 9
+      },
+      "culture": {
+        "first20": 10,
+        "withImage": 6
+      }
+    },
+    "GB:en": {
+      "world": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "technology": {
+        "first20": 15,
+        "withImage": 15
+      },
+      "business": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "science": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "health": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "sports": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "entertainment": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "politics": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "climate": {
+        "first20": 12,
+        "withImage": 11
+      },
+      "culture": {
+        "first20": 20,
+        "withImage": 20
+      }
+    },
+    "AU:en": {
+      "world": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "technology": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "business": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "science": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "health": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "sports": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "entertainment": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "politics": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "climate": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "culture": {
+        "first20": 20,
+        "withImage": 20
+      }
+    },
+    "CA:en": {
+      "world": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "technology": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "business": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "science": {
+        "first20": 10,
+        "withImage": 10
+      },
+      "health": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "sports": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "entertainment": {
+        "first20": 10,
+        "withImage": 10
+      },
+      "politics": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "climate": {
+        "first20": 10,
+        "withImage": 10
+      },
+      "culture": {
+        "first20": 19,
+        "withImage": 19
+      }
+    },
+    "CA:fr": {
+      "world": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "technology": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "business": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "science": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "health": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "sports": {
+        "first20": 20,
+        "withImage": 18
+      },
+      "entertainment": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "politics": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "climate": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "culture": {
+        "first20": 16,
+        "withImage": 16
+      }
+    },
+    "IN:en": {
+      "world": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "technology": {
+        "first20": 20,
+        "withImage": 19
+      },
+      "business": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "science": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "health": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "sports": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "entertainment": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "politics": {
+        "first20": 6,
+        "withImage": 6
+      },
+      "climate": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "culture": {
+        "first20": 20,
+        "withImage": 20
+      }
+    },
+    "VN:vi": {
+      "world": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "technology": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "business": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "science": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "health": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "sports": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "entertainment": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "politics": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "climate": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "culture": {
+        "first20": 20,
+        "withImage": 20
+      }
+    },
+    "ES:es": {
+      "world": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "technology": {
+        "first20": 20,
+        "withImage": 18
+      },
+      "business": {
+        "first20": 20,
+        "withImage": 19
+      },
+      "science": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "health": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "sports": {
+        "first20": 20,
+        "withImage": 19
+      },
+      "entertainment": {
+        "first20": 18,
+        "withImage": 17
+      },
+      "politics": {
+        "first20": 19,
+        "withImage": 19
+      },
+      "climate": {
+        "first20": 20,
+        "withImage": 19
+      },
+      "culture": {
+        "first20": 20,
+        "withImage": 20
+      }
+    },
+    "MX:es": {
+      "world": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "technology": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "business": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "science": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "health": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "sports": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "entertainment": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "politics": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "climate": {
+        "first20": 10,
+        "withImage": 9
+      },
+      "culture": {
+        "first20": 20,
+        "withImage": 20
+      }
+    },
+    "JP:ja": {
+      "world": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "technology": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "business": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "science": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "health": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "sports": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "entertainment": {
+        "first20": 10,
+        "withImage": 10
+      },
+      "politics": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "climate": {
+        "first20": 20,
+        "withImage": 15
+      },
+      "culture": {
+        "first20": 20,
+        "withImage": 20
+      }
+    },
+    "DE:de": {
+      "world": {
+        "first20": 20,
+        "withImage": 19
+      },
+      "technology": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "business": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "science": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "health": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "sports": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "entertainment": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "politics": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "climate": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "culture": {
+        "first20": 20,
+        "withImage": 20
+      }
+    },
+    "FR:fr": {
+      "world": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "technology": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "business": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "science": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "health": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "sports": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "entertainment": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "politics": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "climate": {
+        "first20": 20,
+        "withImage": 20
+      },
+      "culture": {
+        "first20": 20,
+        "withImage": 20
+      }
+    }
+  }
+}

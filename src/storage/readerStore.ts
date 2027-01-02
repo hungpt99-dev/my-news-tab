@@ -12,6 +12,8 @@ import type {
 } from "../types/tab";
 import type { Article } from "../types/news";
 import { articleId } from "../utils/articleId";
+import { normalizeHttpsImageUrl } from "../utils/image";
+import { findTopic } from "../sources/types";
 import { loadJSON, saveJSON } from "./tabStorage";
 
 /**
@@ -81,7 +83,20 @@ function readIdsStore(): ReadArticlesStore {
 
 function savedStore(): SavedArticlesStore {
   const s = loadStore<SavedArticlesStore>("savedArticles", { v: 1, items: [] });
-  return { v: 1, items: Array.isArray(s.items) ? s.items.filter((x) => x && typeof x.id === "string") : [] };
+  if (!Array.isArray(s.items)) return { v: 1, items: [] };
+  const items: SavedArticle[] = [];
+  for (const raw of s.items) {
+    if (!raw || typeof raw.id !== "string") continue;
+    const imageUrl = normalizeHttpsImageUrl(raw.imageUrl);
+    if (imageUrl) {
+      items.push({ ...raw, imageUrl });
+    } else {
+      const copy = { ...raw };
+      delete copy.imageUrl;
+      items.push(copy);
+    }
+  }
+  return { v: 1, items };
 }
 
 function summariesStore(): ArticleSummariesStore {
@@ -121,6 +136,23 @@ export function sanitizeTopicFeed(raw: unknown): TopicFeed | null {
     if (typeof obj.timeRange !== "string" || !(VALID_RANGES as readonly string[]).includes(obj.timeRange)) return null;
     timeRange = obj.timeRange as TopicFeed["timeRange"];
   }
+  const topicId =
+    typeof obj.topicId === "string" && findTopic(obj.topicId) ? obj.topicId : undefined;
+  const view =
+    obj.view === "grid" || obj.view === "magazine" || obj.view === "compact" ? obj.view : undefined;
+  const columns =
+    obj.columns === "auto" || obj.columns === 2 || obj.columns === 3 || obj.columns === 4
+      ? obj.columns
+      : undefined;
+  const storyCount =
+    typeof obj.storyCount === "number" && Number.isFinite(obj.storyCount)
+      ? Math.min(30, Math.max(1, Math.round(obj.storyCount)))
+      : undefined;
+  const accentColor =
+    typeof obj.accentColor === "string" && /^#[0-9a-fA-F]{6}$/.test(obj.accentColor)
+      ? obj.accentColor
+      : undefined;
+  const showImages = typeof obj.showImages === "boolean" ? obj.showImages : undefined;
   return {
     id: obj.id,
     title: title || query,
@@ -128,8 +160,14 @@ export function sanitizeTopicFeed(raw: unknown): TopicFeed | null {
     language,
     region: regionRaw,
     createdAt,
+    ...(topicId ? { topicId } : {}),
     ...(keywords ? { keywords } : {}),
     ...(timeRange ? { timeRange } : {}),
+    ...(view ? { view } : {}),
+    ...(columns ? { columns } : {}),
+    ...(storyCount ? { storyCount } : {}),
+    ...(accentColor ? { accentColor } : {}),
+    ...(showImages !== undefined ? { showImages } : {}),
   };
 }
 
@@ -205,12 +243,14 @@ export function markAllRead(ids: string[]): void {
 export function saveArticle(article: Article, summary?: string): void {
   const id = articleId(article);
   if (savedItems.some((s) => s.id === id)) return;
+  const imageUrl = normalizeHttpsImageUrl(article.imageUrl);
   const item: SavedArticle = {
     id,
     title: article.title,
     url: article.url,
     source: article.source,
     summary,
+    ...(imageUrl ? { imageUrl } : {}),
     savedAt: Date.now(),
   };
   savedItems = [item, ...savedItems];
@@ -263,6 +303,26 @@ export function updateTopic(id: string, patch: Partial<Omit<TopicFeed, "id">>): 
 
 export function deleteTopic(id: string): void {
   topicFeeds = topicFeeds.filter((f) => f.id !== id);
+  saveJSON("topicFeeds", { v: 1, feeds: topicFeeds } satisfies TopicFeedsStore);
+  emit();
+}
+
+/** Persist a new topic order (ids not present are kept at the end). */
+export function reorderTopics(ids: string[]): void {
+  const byId = new Map(topicFeeds.map((f) => [f.id, f]));
+  const next: TopicFeed[] = [];
+  for (const id of ids) {
+    const feed = byId.get(id);
+    if (feed) {
+      next.push(feed);
+      byId.delete(id);
+    }
+  }
+  for (const feed of topicFeeds) {
+    if (byId.has(feed.id)) next.push(feed);
+  }
+  if (next.length === topicFeeds.length && next.every((f, i) => f.id === topicFeeds[i].id)) return;
+  topicFeeds = next;
   saveJSON("topicFeeds", { v: 1, feeds: topicFeeds } satisfies TopicFeedsStore);
   emit();
 }
